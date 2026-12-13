@@ -1,0 +1,158 @@
+"use client";
+
+// The phone screen: join with a room code and name, then pick a team.
+// Rendered only in the browser (see page.tsx), because it reads localStorage.
+import { useEffect, useState, type FormEvent } from "react";
+import { TeamColumns } from "@/components/TeamColumns";
+import type { RoomState, TeamId } from "@/lib/protocol";
+import { TEAM_IDS } from "@/lib/protocol";
+import { getSocket } from "@/lib/socket";
+
+const STORAGE_KEY = "hfo-player";
+
+interface SavedPlayer {
+  code: string;
+  name: string;
+  playerToken: string;
+}
+
+function loadSaved(): SavedPlayer | null {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
+  } catch {
+    return null;
+  }
+}
+
+export function PlayScreen() {
+  // Pre-fill the form: code from the QR link, name from last time.
+  const [fromLink] = useState(() => new URLSearchParams(window.location.search).get("code"));
+  const [code, setCode] = useState(() => fromLink ?? loadSaved()?.code ?? "");
+  const [name, setName] = useState(() => loadSaved()?.name ?? "");
+  const [joining, setJoining] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [playerId, setPlayerId] = useState<string | null>(null);
+  const [state, setState] = useState<RoomState | null>(null);
+
+  const join = async (joinCode: string, joinName: string, playerToken?: string) => {
+    setJoining(true);
+    const result = await getSocket().emitWithAck("player:join", {
+      code: joinCode,
+      name: joinName,
+      playerToken,
+    });
+    setJoining(false);
+    if (!result.ok) {
+      setError(result.error);
+      return false;
+    }
+    setError(null);
+    setPlayerId(result.data.playerId);
+    const saved: SavedPlayer = { code: joinCode.trim().toUpperCase(), name: joinName, playerToken: result.data.playerToken };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+    return true;
+  };
+
+  useEffect(() => {
+    const socket = getSocket();
+
+    // After any (re)connect, quietly rejoin if this phone was already in this room.
+    const onConnect = async () => {
+      const current = loadSaved();
+      if (!current || (fromLink && fromLink.toUpperCase() !== current.code)) return;
+      const ok = await join(current.code, current.name, current.playerToken);
+      if (!ok) {
+        localStorage.removeItem(STORAGE_KEY);
+        setError(null); // old room is gone; just show the form
+      }
+    };
+    const onClosed = () => {
+      localStorage.removeItem(STORAGE_KEY);
+      setPlayerId(null);
+      setState(null);
+      setError("That room has closed. Ask the host for a new code.");
+    };
+
+    socket.on("connect", onConnect);
+    socket.on("room:state", setState);
+    socket.on("room:closed", onClosed);
+    if (socket.connected) onConnect();
+    return () => {
+      socket.off("connect", onConnect);
+      socket.off("room:state", setState);
+      socket.off("room:closed", onClosed);
+    };
+  }, [fromLink]);
+
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const saved = loadSaved();
+    const sameRoom = saved && saved.code === code.trim().toUpperCase();
+    join(code, name, sameRoom ? saved.playerToken : undefined);
+  };
+
+  const pickTeam = async (team: TeamId) => {
+    const result = await getSocket().emitWithAck("player:pickTeam", { team });
+    if (!result.ok) setError(result.error);
+  };
+
+  if (playerId && state) {
+    const me = state.players.find((p) => p.id === playerId);
+    return (
+      <main className="screen phone">
+        <p className="eyebrow">Room {state.code}</p>
+        <h1>Hi, {me?.name}! 👋</h1>
+        <p className="hint">{me?.team ? "You can switch teams until the game starts." : "Pick your team:"}</p>
+        <div className="team-buttons">
+          {TEAM_IDS.map((team) => (
+            <button
+              key={team}
+              className={`button team-button team-${team} ${me?.team === team ? "selected" : ""}`}
+              onClick={() => pickTeam(team)}
+            >
+              {state.teams[team].name}
+            </button>
+          ))}
+        </div>
+        {error && <p className="error">{error}</p>}
+        <TeamColumns state={state} myPlayerId={playerId} />
+      </main>
+    );
+  }
+
+  return (
+    <main className="screen phone">
+      <h1 className="title small">Holiday Face-Off</h1>
+      <form className="join-form" onSubmit={onSubmit}>
+        <label>
+          Room code
+          <input
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            placeholder="ABCD"
+            maxLength={4}
+            autoCapitalize="characters"
+            autoComplete="off"
+            inputMode="text"
+            required
+          />
+        </label>
+        <label>
+          Your name
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Aunt Linda"
+            maxLength={16}
+            autoComplete="nickname"
+            required
+          />
+        </label>
+        <button className="button" type="submit" disabled={joining}>
+          {joining ? "Joining…" : "Join"}
+        </button>
+      </form>
+      {error && <p className="error">{error}</p>}
+    </main>
+  );
+}

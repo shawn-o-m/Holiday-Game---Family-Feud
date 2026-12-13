@@ -13,9 +13,9 @@ families face off to guess the most popular answers to survey questions.
 
 ## Status
 
-🛠️ **Milestone 2: skeleton app.** The app runs and connects to the game
-server, but there's no gameplay yet. Read the full plan in
-[`docs/PLAN.md`](docs/PLAN.md).
+🛠️ **Milestone 4: rooms and joining.** The host can create a room, the TV
+shows a QR code, and phones join and pick teams. Gameplay comes next. Read the
+full plan in [`docs/PLAN.md`](docs/PLAN.md).
 
 ## Play it
 
@@ -55,6 +55,7 @@ with a green dot.
 |---|---|
 | `server.ts` | The game server: serves the pages and runs Socket.IO |
 | `src/app/` | The pages (Next.js "App Router") |
+| `src/server/` | Socket.IO event handlers (the server side of each screen's messages) |
 | `src/components/` | Reusable pieces of UI |
 | `src/lib/` | Game logic in plain TypeScript, with tests next to it |
 | `.github/workflows/ci.yml` | The automatic checks that run on every PR |

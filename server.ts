@@ -10,6 +10,7 @@
 import { createServer } from "node:http";
 import next from "next";
 import { Server } from "socket.io";
+import { registerSocketHandlers, type GameServer } from "./src/server/socketHandlers";
 
 const port = parseInt(process.env.PORT || "3000", 10);
 const dev = process.env.NODE_ENV !== "production";
@@ -35,14 +36,8 @@ async function main() {
     handle(req, res);
   });
 
-  const io = new Server(httpServer);
-
-  io.on("connection", (socket) => {
-    console.log(`Socket connected: ${socket.id}`);
-    socket.on("disconnect", () => {
-      console.log(`Socket disconnected: ${socket.id}`);
-    });
-  });
+  const io: GameServer = new Server(httpServer);
+  registerSocketHandlers(io);
 
   httpServer.listen(port, () => {
     console.log(
