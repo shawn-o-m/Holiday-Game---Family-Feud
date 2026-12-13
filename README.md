@@ -13,8 +13,46 @@ families face off to guess the most popular answers to survey questions.
 
 ## Status
 
-📝 **Planning.** No app code yet. Read the full plan in
+🛠️ **Milestone 2: skeleton app.** The app runs and connects to the game
+server, but there's no gameplay yet. Read the full plan in
 [`docs/PLAN.md`](docs/PLAN.md).
+
+## Run it on your computer
+
+You need [Node.js](https://nodejs.org/) version 22 (the "LTS" download) and
+[Git](https://git-scm.com/).
+
+```bash
+git clone https://github.com/shawn-o-m/Holiday-Game---Family-Feud.git
+cd Holiday-Game---Family-Feud
+npm install        # download the libraries the app uses
+npm run dev        # start the app in development mode
+```
+
+Then open <http://localhost:3000>. You should see "Connected to game server"
+with a green dot.
+
+### Useful commands
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Runs the app locally; pages reload as you edit |
+| `npm test` | Runs the unit tests once |
+| `npm run lint` | Checks the code for common mistakes and style issues |
+| `npm run typecheck` | Checks TypeScript types without running anything |
+| `npm run build` | Builds the optimized production version |
+| `npm start` | Runs the production build (after `npm run build`) |
+
+### Where things live
+
+| Path | What's there |
+|---|---|
+| `server.ts` | The game server: serves the pages and runs Socket.IO |
+| `src/app/` | The pages (Next.js "App Router") |
+| `src/components/` | Reusable pieces of UI |
+| `src/lib/` | Game logic in plain TypeScript, with tests next to it |
+| `.github/workflows/ci.yml` | The automatic checks that run on every PR |
+| `docs/PLAN.md` | The project plan |
 
 ## How we work on this repo
 
@@ -24,7 +62,7 @@ Every change goes through the same loop, even small ones:
 2. Create a **branch** off `main` for that change.
 3. Make **commits** on the branch.
 4. Open a **pull request** (PR) so the change can be reviewed.
-5. Automatic **checks** run on the PR (added in Milestone 2).
+5. Automatic **checks** (CI) run on the PR: lint, type check, tests, build.
 6. Shawn **reviews and merges** the PR into `main`.
 7. `main` is **deployed** automatically (added in Milestone 3).
 
