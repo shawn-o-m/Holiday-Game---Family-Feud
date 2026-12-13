@@ -4,8 +4,10 @@
 // Gameplay controls (reveal, strike...) arrive in Milestone 5.
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { HostControls } from "@/components/HostControls";
 import { TeamColumns } from "@/components/TeamColumns";
 import type { RoomState } from "@/lib/protocol";
+import type { Question } from "@/lib/questions";
 import { getSocket } from "@/lib/socket";
 
 const STORAGE_KEY = "hfo-host";
@@ -18,6 +20,7 @@ interface SavedHost {
 export default function HostPage() {
   const [state, setState] = useState<RoomState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [question, setQuestion] = useState<Question | null>(null);
 
   useEffect(() => {
     const socket = getSocket();
@@ -44,14 +47,17 @@ export default function HostPage() {
 
     socket.on("connect", onConnect);
     socket.on("room:state", setState);
+    socket.on("host:question", setQuestion);
     if (socket.connected) onConnect();
     return () => {
       socket.off("connect", onConnect);
       socket.off("room:state", setState);
+      socket.off("host:question", setQuestion);
     };
   }, []);
 
   const startNewRoom = async () => {
+    if (state && state.game.phase !== "lobby" && !window.confirm("End this game and start a new room?")) return;
     sessionStorage.removeItem(STORAGE_KEY);
     setState(null);
     const result = await getSocket().emitWithAck("host:create");
@@ -69,7 +75,9 @@ export default function HostPage() {
         Room code <span className="room-code">{state.code}</span>
       </h1>
 
-      <ol className="steps">
+      {state.game.phase === "lobby" ? (
+        <>
+          <ol className="steps">
         <li>
           Open the board on the TV:{" "}
           <Link href={`/board/${state.code}`} target="_blank">
@@ -77,10 +85,19 @@ export default function HostPage() {
           </Link>
         </li>
         <li>Everyone scans the QR code on the TV, or goes to this site and taps &quot;Join a game&quot;.</li>
-        <li>Gameplay arrives in the next update. For now, watch the teams fill up!</li>
-      </ol>
-
-      <TeamColumns state={state} />
+        <li>When both teams are ready, tap Start. Keep this screen to yourself: it shows every answer!</li>
+          </ol>
+          <TeamColumns state={state} />
+        </>
+      ) : (
+        <p className="hint">
+          Board on the TV:{" "}
+          <Link href={`/board/${state.code}`} target="_blank">
+            open board ↗
+          </Link>
+        </p>
+      )}
+      <HostControls state={state} question={question} />
 
       <button className="button button-secondary small" onClick={startNewRoom}>
         Start a new room

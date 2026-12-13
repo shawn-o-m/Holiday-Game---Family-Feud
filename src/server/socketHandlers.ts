@@ -2,7 +2,12 @@
 // Each handler: check who is asking, update the RoomStore, then send the
 // new room state to every screen in that room.
 import type { Server, Socket } from "socket.io";
-import type { ClientToServerEvents, ServerToClientEvents, TeamId } from "../lib/protocol";
+import type {
+  ClientToServerEvents,
+  HostAction,
+  ServerToClientEvents,
+  TeamId,
+} from "../lib/protocol";
 import { TEAM_IDS } from "../lib/protocol";
 import { RoomStore } from "../lib/rooms";
 
@@ -16,20 +21,53 @@ interface SocketData {
 export type GameServer = Server<ClientToServerEvents, ServerToClientEvents, object, SocketData>;
 type GameSocket = Socket<ClientToServerEvents, ServerToClientEvents, object, SocketData>;
 
+/**
+ * Messages come from browsers, which anyone can tamper with, so we rebuild
+ * each action from known fields instead of trusting what arrived.
+ */
+export function parseHostAction(input: unknown): HostAction | null {
+  if (!input || typeof input !== "object") return null;
+  const raw = input as Record<string, unknown>;
+  switch (raw.type) {
+    case "startGame":
+    case "clearBuzz":
+    case "strike":
+    case "nextRound":
+    case "newGame":
+      return { type: raw.type };
+    case "reveal":
+      return Number.isInteger(raw.index) ? { type: "reveal", index: raw.index as number } : null;
+    case "giveControl":
+      return TEAM_IDS.includes(raw.team as TeamId) ? { type: "giveControl", team: raw.team as TeamId } : null;
+    default:
+      return null;
+  }
+}
+
 export const ROOM_IDLE_LIMIT_MS = 2 * 60 * 60 * 1000; // 2 hours
 const CLEANUP_EVERY_MS = 10 * 60 * 1000; // 10 minutes
 
 export function registerSocketHandlers(io: GameServer, store: RoomStore = new RoomStore()) {
+  // Host sockets also join a private "<code>:host" room, so only they
+  // receive the full answers.
+  const hostRoom = (code: string) => `${code}:host`;
+
   const broadcast = (code: string) => {
     const state = store.getState(code);
-    if (state) io.to(code).emit("room:state", state);
+    if (!state) return;
+    io.to(code).emit("room:state", state);
+    io.to(hostRoom(code)).emit("host:question", store.getHostQuestion(code));
   };
 
   // A socket only belongs to one room. Leave the old one before joining a new one.
   const enterRoom = (socket: GameSocket, code: string, data: SocketData) => {
-    if (socket.data.code && socket.data.code !== code) socket.leave(socket.data.code);
+    if (socket.data.code) {
+      socket.leave(socket.data.code);
+      socket.leave(hostRoom(socket.data.code));
+    }
     socket.data = data;
     socket.join(code);
+    if (data.role === "host") socket.join(hostRoom(code));
   };
 
   io.on("connection", (socket: GameSocket) => {
@@ -76,6 +114,26 @@ export function registerSocketHandlers(io: GameServer, store: RoomStore = new Ro
       }
       if (!TEAM_IDS.includes(team)) return reply({ ok: false, error: "Unknown team." });
       const result = store.pickTeam(code, playerId, team);
+      reply(result);
+      if (result.ok) broadcast(code);
+    });
+
+    socket.on("host:action", (action, reply) => {
+      const { code, role } = socket.data;
+      if (role !== "host" || !code) return reply({ ok: false, error: "Only the host can do that." });
+      const parsed = parseHostAction(action);
+      if (!parsed) return reply({ ok: false, error: "Unknown action." });
+      const result = store.hostAction(code, parsed);
+      reply(result);
+      if (result.ok) broadcast(code);
+    });
+
+    socket.on("player:buzz", (reply) => {
+      const { code, role, playerId } = socket.data;
+      if (role !== "player" || !code || !playerId) {
+        return reply({ ok: false, error: "Join a room first." });
+      }
+      const result = store.buzz(code, playerId);
       reply(result);
       if (result.ok) broadcast(code);
     });

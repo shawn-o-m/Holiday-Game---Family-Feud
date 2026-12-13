@@ -2,6 +2,9 @@
 // over Socket.IO, with its exact shape. Both sides import these types, so
 // TypeScript catches it if they ever disagree.
 
+import type { GameAction, GameEventType, Phase } from "./game";
+import type { Question } from "./questions";
+
 export type TeamId = "A" | "B";
 export const TEAM_IDS: readonly TeamId[] = ["A", "B"];
 
@@ -13,13 +16,42 @@ export interface PublicPlayer {
   connected: boolean;
 }
 
-/** Everything a screen needs to draw the lobby. Sent whenever it changes. */
+/**
+ * The game as everyone sees it. Answers that haven't been revealed are null,
+ * so a curious player can't peek at them in their browser's developer tools.
+ */
+export interface PublicGameState {
+  phase: Phase;
+  round: number;
+  multiplier: number;
+  prompt: string | null;
+  /** One slot per answer: the answer once revealed, otherwise null. */
+  slots: ({ text: string; points: number } | null)[];
+  bank: number;
+  strikes: number;
+  faceoffStrikes: number;
+  scores: Record<TeamId, number>;
+  controllingTeam: TeamId | null;
+  buzz: { playerId: string; name: string; team: TeamId } | null;
+  roundResult: { team: TeamId; points: number; stolen: boolean } | null;
+  winningScore: number;
+  /** True when the next "next round" will end the game. */
+  decided: boolean;
+  questionsLeft: number;
+  lastEvent: { seq: number; type: GameEventType; index?: number };
+}
+
+/** Everything a screen needs to draw itself. Sent whenever it changes. */
 export interface RoomState {
   code: string;
   teams: Record<TeamId, { name: string }>;
   players: PublicPlayer[];
   hostConnected: boolean;
+  game: PublicGameState;
 }
+
+/** What the host can do. Buzzing is for players, so it's left out. */
+export type HostAction = Exclude<GameAction, { type: "buzz" }>;
 
 /** Replies use this shape: either it worked, with data, or here's why not. */
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -39,12 +71,18 @@ export interface ClientToServerEvents {
     args: { code: string; name: string; playerToken?: string },
     reply: (result: Result<{ playerId: string; playerToken: string }>) => void,
   ) => void;
+  /** The host runs the game: reveal, strike, give control, next round... */
+  "host:action": (action: HostAction, reply: (result: Result<null>) => void) => void;
+  /** A player hits their buzzer during the face-off. */
+  "player:buzz": (reply: (result: Result<null>) => void) => void;
   /** A player picks (or switches) team. */
   "player:pickTeam": (args: { team: TeamId }, reply: (result: Result<null>) => void) => void;
 }
 
 export interface ServerToClientEvents {
   "room:state": (state: RoomState) => void;
+  /** Only sent to the host: the current question with every answer. */
+  "host:question": (question: Question | null) => void;
   /** The room no longer exists (for example, it expired). */
   "room:closed": () => void;
 }

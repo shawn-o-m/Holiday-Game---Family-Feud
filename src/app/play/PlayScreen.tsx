@@ -3,7 +3,9 @@
 // The phone screen: join with a room code and name, then pick a team.
 // Rendered only in the browser (see page.tsx), because it reads localStorage.
 import { useEffect, useState, type FormEvent } from "react";
+import { Scoreboard } from "@/components/GameBoard";
 import { TeamColumns } from "@/components/TeamColumns";
+import { statusLine } from "@/lib/status";
 import type { RoomState, TeamId } from "@/lib/protocol";
 import { TEAM_IDS } from "@/lib/protocol";
 import { getSocket } from "@/lib/socket";
@@ -95,6 +97,40 @@ export function PlayScreen() {
     const result = await getSocket().emitWithAck("player:pickTeam", { team });
     if (!result.ok) setError(result.error);
   };
+
+  const buzz = async () => {
+    const result = await getSocket().emitWithAck("player:buzz");
+    if (result.ok) navigator.vibrate?.(200); // a little buzz on phones that support it
+  };
+
+  if (playerId && state && state.game.phase !== "lobby") {
+    const me = state.players.find((p) => p.id === playerId);
+    const { game } = state;
+    const iBuzzed = game.buzz?.playerId === playerId;
+    return (
+      <main className="screen phone">
+        <p className="eyebrow">
+          {me?.name} · {me?.team ? state.teams[me.team].name : "No team"}
+        </p>
+        <Scoreboard state={state} />
+        {game.prompt && <h2 className="prompt small">{game.prompt}</h2>}
+
+        {game.phase === "faceoff" && me?.team && (
+          <button
+            className={`buzzer ${iBuzzed ? "won" : ""}`}
+            disabled={game.buzz !== null}
+            onClick={buzz}
+          >
+            {iBuzzed ? "You're first!" : game.buzz ? "Too late!" : "BUZZ"}
+          </button>
+        )}
+
+        <p className="status-banner">{statusLine(state)}</p>
+        {game.phase === "play" && <p className="hint">Strikes: {"✕".repeat(game.strikes) || "none"}</p>}
+        {!me?.team && <p className="hint">You joined after teams were picked, so you&apos;re watching this game.</p>}
+      </main>
+    );
+  }
 
   if (playerId && state) {
     const me = state.players.find((p) => p.id === playerId);
