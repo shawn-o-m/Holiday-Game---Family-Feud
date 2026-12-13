@@ -12,6 +12,9 @@ import type { HostAction, HostFastView, RoomState, TeamId } from "@/lib/protocol
 import { TEAM_IDS } from "@/lib/protocol";
 import type { Question } from "@/lib/questions";
 import { getSocket } from "@/lib/socket";
+import Link from "next/link";
+import { FAMILY_MODES, type FamilyMode } from "@/lib/familyQuestions";
+import { useFamilyQuestions } from "@/lib/familyStore";
 import { FastRoundHost } from "./FastRoundHost";
 import { Scoreboard } from "./GameBoard";
 import { FaceoffClock } from "./ShowMoments";
@@ -124,8 +127,7 @@ export function HostControls({
           )}
         </p>
         <p className="next-step-text">
-          {guide.instruction}{" "}
-          {game.phase === "faceoff" && <FaceoffClock endsAt={game.faceoff.clockEndsAt} />}
+          {guide.instruction} {game.phase === "faceoff" && <FaceoffClock endsAt={game.faceoff.clockEndsAt} />}
         </p>
         {guide.actions.length > 0 && (
           <div className="next-step-actions">
@@ -143,6 +145,7 @@ export function HostControls({
       </section>
 
       {game.phase === "lobby" && <TeamNames state={state} send={send} />}
+      {game.phase === "lobby" && <FamilyPicker state={state} send={send} />}
 
       {game.phase === "fastRound" && <FastRoundHost state={state} view={fastView} send={send} />}
 
@@ -171,9 +174,7 @@ export function HostControls({
         </>
       )}
 
-      {moreOpen && (
-        <MoreMenu state={state} inRound={inRound} send={send} close={() => setMoreOpen(false)} />
-      )}
+      {moreOpen && <MoreMenu state={state} inRound={inRound} send={send} close={() => setMoreOpen(false)} />}
 
       {game.phase !== "lobby" && (
         <div className="host-bar">
@@ -230,7 +231,8 @@ function TeamNames({ state, send }: { state: RoomState; send: Send }) {
             maxLength={20}
             onBlur={(e) => {
               const name = e.target.value.trim();
-              if (name && name !== state.teams[team].name) send({ type: "renameTeam", team, name }, `Renamed to ${name}`);
+              if (name && name !== state.teams[team].name)
+                send({ type: "renameTeam", team, name }, `Renamed to ${name}`);
             }}
             onKeyDown={(e) => {
               if (e.key === "Enter") e.currentTarget.blur();
@@ -239,6 +241,48 @@ function TeamNames({ state, send }: { state: RoomState; send: Send }) {
         </label>
       ))}
     </form>
+  );
+}
+
+/** Lobby: play the family's own questions (saved on this device by the question editor). */
+function FamilyPicker({ state, send }: { state: RoomState; send: Send }) {
+  const saved = useFamilyQuestions();
+  const { count, mode } = state.game.family;
+  const labels: Record<FamilyMode, string> = {
+    off: "Don't use them",
+    first: "Play them first, then the regular questions",
+    only: "Only family questions",
+  };
+  return (
+    <section className="family-picker">
+      <label className="team-name-field">
+        Family questions ({saved.length} saved on this device)
+        <select
+          value={mode}
+          disabled={saved.length === 0 && mode === "off"}
+          onChange={(e) => {
+            const next = e.target.value as FamilyMode;
+            send(
+              { type: "useFamilyQuestions", questions: saved, mode: next },
+              next === "off" ? "Family questions off" : `Using ${saved.length} family questions`,
+            );
+          }}
+        >
+          {FAMILY_MODES.map((m) => (
+            <option key={m} value={m}>
+              {labels[m]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="hint">
+        {mode !== "off" && `${count} family question${count === 1 ? "" : "s"} in this game. `}
+        <Link href="/questions" target="_blank">
+          {saved.length ? "Edit family questions ↗" : "Write family questions ↗"}
+        </Link>
+        {mode !== "off" && count !== saved.length && " (pick again to include your latest edits)"}
+      </p>
+    </section>
   );
 }
 
@@ -265,7 +309,10 @@ function MoreMenu({
   return (
     <section className="more-menu" aria-label="More host options">
       {inRound && (
-        <button className="button button-secondary" onClick={() => run({ type: "skipQuestion" }, "New question loaded")}>
+        <button
+          className="button button-secondary"
+          onClick={() => run({ type: "skipQuestion" }, "New question loaded")}
+        >
           ⤼ Skip this question
         </button>
       )}

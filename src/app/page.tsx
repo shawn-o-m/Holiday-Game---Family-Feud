@@ -15,6 +15,9 @@ export default function Home() {
           Join a game
         </Link>
       </div>
+      <p className="hint">
+        <Link href="/questions">Write your own family questions</Link> · <Link href="/tv">Put it on your TV</Link>
+      </p>
 
       <ConnectionStatus />
     </main>

@@ -212,7 +212,15 @@ describe("parseHostAction", () => {
     expect(parseHostAction({ type: "fastStartClock", now: 0 })).toEqual({ type: "fastStartClock" });
     expect(parseHostAction({ type: "fastAnswer", index: null })).toEqual({ type: "fastAnswer", index: null });
     expect(parseHostAction({ type: "startFastRound", team: "B" })).toEqual({ type: "startFastRound", team: "B" });
+    const pie = { id: "x", prompt: "Name a pie", answers: [{ text: "Apple", points: 40 }, { text: "Peach", points: 20 }, { text: "Pecan", points: 10 }] };
+    expect(parseHostAction({ type: "useFamilyQuestions", mode: "first", questions: [pie] })).toMatchObject({
+      type: "useFamilyQuestions",
+      mode: "first",
+      questions: [{ id: "fam-001", prompt: "Name a pie" }],
+    });
     for (const bad of [
+      { type: "useFamilyQuestions", mode: "all", questions: [] },
+      { type: "useFamilyQuestions", mode: "only", questions: [{ ...pie, answers: [] }] },
       { type: "fastAnswer", index: "1" },
       { type: "startFastRound", team: "C" },
       { type: "playOrPass", choice: "maybe" },

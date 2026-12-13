@@ -9,6 +9,7 @@
 //   gameOver → fastRound (the bonus game, see fastRound.ts)
 import { applyFastAction, createFastRound, FAST_QUESTIONS, type FastAction, type FastEvent, type FastRound } from "./fastRound";
 import type { Result, TeamId } from "./protocol";
+import type { FamilyMode } from "./familyQuestions";
 import { QUESTION_BANK, type Question } from "./questions";
 
 export type Phase = "lobby" | "faceoff" | "play" | "steal" | "roundOver" | "gameOver" | "fastRound";
@@ -46,6 +47,8 @@ export interface GameState {
   faceoffSeconds: number;
   /** The bonus game after the main game, once it starts. */
   fast: FastRound | null;
+  /** Questions the family wrote, and how to use them. */
+  family: { questions: Question[]; mode: FamilyMode };
   /** Counts up on every change, with what happened, so screens can animate it. */
   lastEvent: { seq: number; type: GameEventType; index?: number };
 }
@@ -83,6 +86,7 @@ export type GameAction =
   | { type: "startGame" }
   | { type: "buzz"; playerId: string; team: TeamId; at?: number }
   | { type: "setFaceoffTimer"; seconds: number }
+  | { type: "useFamilyQuestions"; questions: Question[]; mode: FamilyMode }
   | { type: "clearBuzz" }
   | { type: "reveal"; index: number }
   | { type: "strike" }
@@ -147,6 +151,19 @@ export function shuffle<T>(items: readonly T[], random: () => number = Math.rand
   return result;
 }
 
+/** The order questions come up in: family questions first (or only), then the shuffled bank. */
+export function playOrder(
+  bank: Question[],
+  family: { questions: Question[]; mode: FamilyMode },
+  random: () => number = Math.random,
+): string[] {
+  const familyIds = shuffle(family.questions.map((q) => q.id), random);
+  const bankIds = shuffle(bank.map((q) => q.id), random);
+  if (family.mode === "only") return familyIds;
+  if (family.mode === "first") return [...familyIds, ...bankIds];
+  return bankIds;
+}
+
 export function createGame(
   options: { questions?: Question[]; winningScore?: number; random?: () => number } = {},
 ): GameState {
@@ -172,6 +189,7 @@ export function createGame(
     winningScore: options.winningScore ?? DEFAULT_WINNING_SCORE,
     faceoffSeconds: DEFAULT_FACEOFF_SECONDS,
     fast: null,
+    family: { questions: [], mode: "off" },
     lastEvent: { seq: 0, type: "start" },
   };
 }
@@ -188,6 +206,8 @@ export function applyAction(
   questions: Question[] = QUESTION_BANK,
 ): Result<GameState> {
   const s: GameState = structuredClone(state);
+  // Family questions are looked up alongside the main bank.
+  const pool = s.family.questions.length ? [...questions, ...s.family.questions] : questions;
   const event = (type: GameEventType, index?: number) => {
     s.lastEvent = { seq: state.lastEvent.seq + 1, type, index };
   };
@@ -205,7 +225,7 @@ export function applyAction(
   // Puts the next question on the board. Returns false if there are none left.
   const loadNextQuestion = (): boolean => {
     const id = s.upcoming.shift();
-    const question = questions.find((q) => q.id === id);
+    const question = pool.find((q) => q.id === id);
     if (!question) return false;
     s.question = question;
     s.revealed = question.answers.map(() => false);
@@ -372,7 +392,7 @@ export function applyAction(
       const team = action.team ?? leader(s);
       if (!team) return fail("It's a tie! Pick which team plays the Fast Round.");
       const picked = s.upcoming.slice(0, FAST_QUESTIONS);
-      const fastQuestions = picked.flatMap((id) => questions.filter((q) => q.id === id));
+      const fastQuestions = picked.flatMap((id) => pool.filter((q) => q.id === id));
       if (fastQuestions.length < FAST_QUESTIONS) return fail("There aren't enough questions left for a Fast Round.");
       s.upcoming = s.upcoming.slice(FAST_QUESTIONS);
       s.fast = createFastRound(team, fastQuestions);
@@ -395,11 +415,22 @@ export function applyAction(
       return done();
     }
 
+    case "useFamilyQuestions": {
+      if (s.phase !== "lobby") return fail("Pick questions before the game starts.");
+      if (action.mode !== "off" && action.questions.length === 0) return fail("There are no family questions yet.");
+      s.family = { questions: action.mode === "off" ? [] : action.questions, mode: action.mode };
+      s.upcoming = playOrder(questions, s.family);
+      event("score");
+      return done();
+    }
+
     case "newGame": {
       const fresh = createGame({ questions, winningScore: s.winningScore });
       fresh.faceoffSeconds = s.faceoffSeconds;
+      fresh.family = s.family;
       // Keep playing through the unused questions first, so repeats come last.
-      const played = questions.map((q) => q.id).filter((id) => !s.upcoming.includes(id));
+      const ids = s.family.mode === "only" ? s.family.questions.map((q) => q.id) : pool.map((q) => q.id);
+      const played = ids.filter((id) => !s.upcoming.includes(id));
       fresh.upcoming = [...s.upcoming, ...shuffle(played)];
       fresh.lastEvent = { seq: state.lastEvent.seq + 1, type: "start" };
       return { ok: true, data: fresh };
