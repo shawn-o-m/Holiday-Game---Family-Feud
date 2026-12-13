@@ -1,4 +1,4 @@
-# Project Plan: Holiday Survey Game
+# Project Plan: Holiday Face-Off
 
 _Last updated: 2026-12-13. This is a living document: we change it with a PR
 whenever the plan changes._
@@ -172,7 +172,7 @@ smaller game that works beats a bigger one that breaks at the party.
 
 | Decision | Options | Status |
 |---|---|---|
-| Game name | Ideas: "Top Answer", "The Crowd Knows", "Holiday Huddle", "Family Face-Off", or your own | **Open** |
+| Game name | **Holiday Face-Off** | **Decided** (Dec 13) |
 | Hosting | Render (simplest) or Fly.io (more control) | **Open**, decide in Milestone 3 |
 | Stack | TypeScript + Next.js + Socket.IO as above | **Proposed**, please confirm |
 | Win target | 300 points | Default, change any time |
