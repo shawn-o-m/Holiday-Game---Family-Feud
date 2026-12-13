@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { HostControls } from "@/components/HostControls";
 import { TeamColumns } from "@/components/TeamColumns";
-import type { RoomState } from "@/lib/protocol";
+import type { HostFastView, RoomState } from "@/lib/protocol";
 import type { Question } from "@/lib/questions";
 import { getSocket } from "@/lib/socket";
 
@@ -21,6 +21,7 @@ export default function HostPage() {
   const [state, setState] = useState<RoomState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [question, setQuestion] = useState<Question | null>(null);
+  const [fastView, setFastView] = useState<HostFastView | null>(null);
 
   useEffect(() => {
     const socket = getSocket();
@@ -48,11 +49,13 @@ export default function HostPage() {
     socket.on("connect", onConnect);
     socket.on("room:state", setState);
     socket.on("host:question", setQuestion);
+    socket.on("host:fast", setFastView);
     if (socket.connected) onConnect();
     return () => {
       socket.off("connect", onConnect);
       socket.off("room:state", setState);
       socket.off("host:question", setQuestion);
+      socket.off("host:fast", setFastView);
     };
   }, []);
 
@@ -97,7 +100,7 @@ export default function HostPage() {
           </Link>
         </p>
       )}
-      <HostControls state={state} question={question} />
+      <HostControls state={state} question={question} fastView={fastView} />
 
       <button className="button button-secondary small" onClick={startNewRoom}>
         Start a new room

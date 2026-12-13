@@ -8,10 +8,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { hostGuide } from "@/lib/hostGuide";
 import type { Phase } from "@/lib/game";
-import type { HostAction, RoomState, TeamId } from "@/lib/protocol";
+import type { HostAction, HostFastView, RoomState, TeamId } from "@/lib/protocol";
 import { TEAM_IDS } from "@/lib/protocol";
 import type { Question } from "@/lib/questions";
 import { getSocket } from "@/lib/socket";
+import { FastRoundHost } from "./FastRoundHost";
 import { Scoreboard } from "./GameBoard";
 
 const STEPS: { phase: Phase[]; label: string }[] = [
@@ -20,6 +21,7 @@ const STEPS: { phase: Phase[]; label: string }[] = [
   { phase: ["play"], label: "Play" },
   { phase: ["steal"], label: "Steal" },
   { phase: ["roundOver", "gameOver"], label: "Round over" },
+  { phase: ["fastRound"], label: "Fast Round" },
 ];
 
 interface Toast {
@@ -28,7 +30,15 @@ interface Toast {
   bad?: boolean;
 }
 
-export function HostControls({ state, question }: { state: RoomState; question: Question | null }) {
+export function HostControls({
+  state,
+  question,
+  fastView = null,
+}: {
+  state: RoomState;
+  question: Question | null;
+  fastView?: HostFastView | null;
+}) {
   const { game } = state;
   const guide = hostGuide(state);
   const [toast, setToast] = useState<Toast | null>(null);
@@ -53,11 +63,16 @@ export function HostControls({ state, question }: { state: RoomState; question: 
 
   const reveal = useCallback(
     (index: number) => {
+      // In the Fast Round, number keys record the player's answer instead.
+      if (game.phase === "fastRound" && game.fast?.stage === "answering") {
+        send({ type: "fastAnswer", index });
+        return;
+      }
       const answer = question?.answers[index];
       if (!answer || !guide.answersActive || game.slots[index] !== null) return;
       send({ type: "reveal", index }, `Revealed "${answer.text}"`);
     },
-    [question, guide.answersActive, game.slots, send],
+    [question, guide.answersActive, game.slots, game.phase, game.fast?.stage, send],
   );
   const strike = useCallback(() => {
     if (guide.strikeActive) send({ type: "strike" }, "✕ Strike!");
@@ -95,12 +110,12 @@ export function HostControls({ state, question }: { state: RoomState; question: 
         ))}
       </ol>
 
-      {game.phase !== "lobby" && <Scoreboard state={state} />}
+      {game.phase !== "lobby" && game.phase !== "fastRound" && <Scoreboard state={state} />}
 
       <section className="next-step" aria-live="polite">
         <p className="next-step-label">
           {guide.step}
-          {game.phase !== "lobby" && game.phase !== "gameOver" && (
+          {game.phase !== "lobby" && game.phase !== "gameOver" && game.phase !== "fastRound" && (
             <span>
               {" "}
               · Round {game.round} · points x{game.multiplier}
@@ -125,7 +140,9 @@ export function HostControls({ state, question }: { state: RoomState; question: 
 
       {game.phase === "lobby" && <TeamNames state={state} send={send} />}
 
-      {question && game.phase !== "lobby" && game.phase !== "gameOver" && (
+      {game.phase === "fastRound" && <FastRoundHost state={state} view={fastView} send={send} />}
+
+      {question && game.phase !== "lobby" && game.phase !== "gameOver" && game.phase !== "fastRound" && (
         <>
           <h2 className="prompt small">{question.prompt}</h2>
           <ol className="host-answers">

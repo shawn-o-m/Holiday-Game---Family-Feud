@@ -3,6 +3,7 @@
 // The TV screen: big room code, a QR code to join, and the team lineups.
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
+import { FastRoundBoard } from "@/components/FastRoundBoard";
 import { GameBoard } from "@/components/GameBoard";
 import { SoundButton, useSoundEnabled } from "@/components/SoundButton";
 import { useBoardSounds } from "@/components/useBoardSounds";
@@ -49,7 +50,7 @@ export function BoardScreen({ code }: { code: string }) {
     return (
       <main className="screen board">
         <SoundButton />
-        <GameBoard state={state} beat={beat} />
+        {state.game.phase === "fastRound" ? <FastRoundBoard state={state} /> : <GameBoard state={state} beat={beat} />}
         <p className="corner-code">
           Join: {host}/play · <strong>{state.code}</strong>
         </p>

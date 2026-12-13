@@ -6,10 +6,12 @@
 //
 //   lobby → faceoff → play → (3 strikes) → steal → roundOver → faceoff …
 //                                                            → gameOver
+//   gameOver → fastRound (the bonus game, see fastRound.ts)
+import { applyFastAction, createFastRound, FAST_QUESTIONS, type FastAction, type FastEvent, type FastRound } from "./fastRound";
 import type { Result, TeamId } from "./protocol";
 import { QUESTION_BANK, type Question } from "./questions";
 
-export type Phase = "lobby" | "faceoff" | "play" | "steal" | "roundOver" | "gameOver";
+export type Phase = "lobby" | "faceoff" | "play" | "steal" | "roundOver" | "gameOver" | "fastRound";
 
 export const DEFAULT_WINNING_SCORE = 300;
 export const STRIKES_TO_LOSE_CONTROL = 3;
@@ -40,6 +42,8 @@ export interface GameState {
   /** Set when a round ends: who got the points, and how many. */
   roundResult: { team: TeamId; points: number; stolen: boolean } | null;
   winningScore: number;
+  /** The bonus game after the main game, once it starts. */
+  fast: FastRound | null;
   /** Counts up on every change, with what happened, so screens can animate it. */
   lastEvent: { seq: number; type: GameEventType; index?: number };
 }
@@ -63,7 +67,9 @@ export type GameEventType =
   | "end"
   | "skip"
   | "score"
-  | "undo";
+  | "undo"
+  | "fastStart"
+  | FastEvent;
 
 export type GameAction =
   | { type: "startGame" }
@@ -76,7 +82,9 @@ export type GameAction =
   | { type: "nextRound" }
   | { type: "skipQuestion" }
   | { type: "adjustScore"; team: TeamId; delta: number }
-  | { type: "newGame" };
+  | { type: "newGame" }
+  | { type: "startFastRound"; team?: TeamId }
+  | FastAction;
 
 const emptyFaceoff = (): FaceoffState => ({ turn: null, answers: {}, winner: null });
 
@@ -152,6 +160,7 @@ export function createGame(
     turns: { A: 0, B: 0 },
     roundResult: null,
     winningScore: options.winningScore ?? DEFAULT_WINNING_SCORE,
+    fast: null,
     lastEvent: { seq: 0, type: "start" },
   };
 }
@@ -335,6 +344,34 @@ export function applyAction(
         return done();
       }
       startNextRound();
+      return done();
+    }
+
+    case "startFastRound": {
+      if (s.phase !== "gameOver") return fail("The Fast Round comes after the main game.");
+      const team = action.team ?? leader(s);
+      if (!team) return fail("It's a tie! Pick which team plays the Fast Round.");
+      const picked = s.upcoming.slice(0, FAST_QUESTIONS);
+      const fastQuestions = picked.flatMap((id) => questions.filter((q) => q.id === id));
+      if (fastQuestions.length < FAST_QUESTIONS) return fail("There aren't enough questions left for a Fast Round.");
+      s.upcoming = s.upcoming.slice(FAST_QUESTIONS);
+      s.fast = createFastRound(team, fastQuestions);
+      s.phase = "fastRound";
+      event("fastStart");
+      return done();
+    }
+
+    case "fastPickPlayer":
+    case "fastStartClock":
+    case "fastAnswer":
+    case "fastDuplicate":
+    case "fastTimeUp":
+    case "fastRevealNext": {
+      if (s.phase !== "fastRound" || !s.fast) return fail("The Fast Round hasn't started.");
+      const result = applyFastAction(s.fast, action);
+      if (!result.ok) return result;
+      s.fast = result.data.fast;
+      event(result.data.event);
       return done();
     }
 

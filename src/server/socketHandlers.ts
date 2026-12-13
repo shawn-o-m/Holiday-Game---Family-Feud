@@ -39,6 +39,10 @@ export function parseHostAction(input: unknown): HostAction | null {
     case "newGame":
     case "skipQuestion":
     case "undo":
+    case "fastStartClock":
+    case "fastDuplicate":
+    case "fastTimeUp":
+    case "fastRevealNext":
       return { type: raw.type };
     case "playOrPass":
       return raw.choice === "play" || raw.choice === "pass" ? { type: "playOrPass", choice: raw.choice } : null;
@@ -54,6 +58,15 @@ export function parseHostAction(input: unknown): HostAction | null {
       return Number.isInteger(raw.index) ? { type: "reveal", index: raw.index as number } : null;
     case "giveControl":
       return isTeam(raw.team) ? { type: "giveControl", team: raw.team } : null;
+    case "startFastRound":
+      if (raw.team === undefined) return { type: "startFastRound" };
+      return isTeam(raw.team) ? { type: "startFastRound", team: raw.team } : null;
+    case "fastPickPlayer":
+      return typeof raw.name === "string" ? { type: "fastPickPlayer", name: raw.name } : null;
+    case "fastAnswer":
+      return raw.index === null || Number.isInteger(raw.index)
+        ? { type: "fastAnswer", index: raw.index as number | null }
+        : null;
     default:
       return null;
   }
@@ -72,6 +85,7 @@ export function registerSocketHandlers(io: GameServer, store: RoomStore = new Ro
     if (!state) return;
     io.to(code).emit("room:state", state);
     io.to(hostRoom(code)).emit("host:question", store.getHostQuestion(code));
+    io.to(hostRoom(code)).emit("host:fast", store.getHostFast(code));
   };
 
   // A socket only belongs to one room. Leave the old one before joining a new one.
