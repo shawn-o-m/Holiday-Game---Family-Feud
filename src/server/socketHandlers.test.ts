@@ -200,3 +200,22 @@ describe("version", () => {
     expect(version).toBe("dev"); // RENDER_GIT_COMMIT isn't set in tests
   });
 });
+
+describe("parseHostAction", () => {
+  it("accepts well-formed actions and rejects anything else", async () => {
+    const { parseHostAction } = await import("./socketHandlers");
+    expect(parseHostAction({ type: "undo" })).toEqual({ type: "undo" });
+    expect(parseHostAction({ type: "playOrPass", choice: "pass", extra: 1 })).toEqual({ type: "playOrPass", choice: "pass" });
+    expect(parseHostAction({ type: "adjustScore", team: "A", delta: -10 })).toEqual({ type: "adjustScore", team: "A", delta: -10 });
+    expect(parseHostAction({ type: "renameTeam", team: "B", name: "Smiths" })).toEqual({ type: "renameTeam", team: "B", name: "Smiths" });
+    for (const bad of [
+      { type: "playOrPass", choice: "maybe" },
+      { type: "adjustScore", team: "A", delta: 1.5 },
+      { type: "renameTeam", team: "C", name: "x" },
+      { type: "buzz" },
+      null,
+    ]) {
+      expect(parseHostAction(bad)).toBeNull();
+    }
+  });
+});

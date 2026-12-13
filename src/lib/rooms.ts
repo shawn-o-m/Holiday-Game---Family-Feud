@@ -22,6 +22,9 @@ import { QUESTION_BANK, type Question } from "./questions";
 
 export const MAX_PLAYERS = 16;
 export const MAX_NAME_LENGTH = 16;
+export const MAX_TEAM_NAME_LENGTH = 20;
+/** How many steps back the host can undo. */
+export const UNDO_LIMIT = 100;
 
 interface Player extends PublicPlayer {
   /** Secret the player's phone keeps, so it can rejoin as the same player. */
@@ -35,6 +38,8 @@ interface Room {
   teams: Record<TeamId, { name: string }>;
   players: Player[];
   game: GameState;
+  /** Earlier game states, newest last, so the host can undo. */
+  history: GameState[];
   lastActivity: number;
 }
 
@@ -76,6 +81,7 @@ export class RoomStore {
       teams: { A: { name: "Team Tinsel" }, B: { name: "Team Snowflake" } },
       players: [],
       game: createGame({ questions: this.questions }),
+      history: [],
       lastActivity: this.now(),
     };
     this.rooms.set(code, room);
@@ -162,7 +168,33 @@ export class RoomStore {
 
   /** A host action (reveal, strike...). The rules engine decides if it's allowed. */
   hostAction(code: string, action: HostAction): Result<null> {
+    if (action.type === "undo") return this.undo(code);
+    if (action.type === "renameTeam") return this.renameTeam(code, action.team, action.name);
     return this.updateGame(code, action);
+  }
+
+  /** Goes back one step. The event number keeps counting up so screens notice. */
+  private undo(code: string): Result<null> {
+    const room = this.rooms.get(code);
+    if (!room) return fail("That room doesn't exist anymore.");
+    const previous = room.history.pop();
+    if (!previous) return fail("There's nothing to undo.");
+    previous.lastEvent = { seq: room.game.lastEvent.seq + 1, type: "undo" };
+    room.game = previous;
+    this.touch(room);
+    return ok(null);
+  }
+
+  private renameTeam(code: string, team: TeamId, rawName: string): Result<null> {
+    const room = this.rooms.get(code);
+    if (!room) return fail("That room doesn't exist anymore.");
+    const name = rawName.trim().replace(/\s+/g, " ");
+    if (!name || name.length > MAX_TEAM_NAME_LENGTH) {
+      return fail(`Team names need 1 to ${MAX_TEAM_NAME_LENGTH} characters.`);
+    }
+    room.teams[team].name = name;
+    this.touch(room);
+    return ok(null);
   }
 
   /** A player buzzes in. Their team comes from the room, not from the phone. */
@@ -183,6 +215,8 @@ export class RoomStore {
     if (!room) return fail("That room doesn't exist anymore.");
     const result = applyAction(room.game, action, this.questions);
     if (!result.ok) return result;
+    room.history.push(room.game);
+    if (room.history.length > UNDO_LIMIT) room.history.shift();
     room.game = result.data;
     this.touch(room);
     return ok(null);
@@ -222,6 +256,12 @@ export class RoomStore {
 /** The game as everyone may see it: unrevealed answers are hidden. */
 export function publicGame(game: GameState, players: PublicPlayer[]): PublicGameState {
   const buzzer = game.buzz && players.find((p) => p.id === game.buzz!.playerId);
+  // Players take turns in the order they joined.
+  const pick = (team: TeamId, count: number): string | null => {
+    const roster = players.filter((p) => p.team === team);
+    return roster.length ? roster[count % roster.length].name : null;
+  };
+  const inRound = game.phase !== "lobby" && game.phase !== "gameOver";
   return {
     phase: game.phase,
     round: game.round,
@@ -240,6 +280,15 @@ export function publicGame(game: GameState, players: PublicPlayer[]): PublicGame
       name: buzzer ? buzzer.name : "Someone",
       team: game.buzz.team,
     },
+    faceoff: { turn: game.faceoff.turn, winner: game.faceoff.winner },
+    faceoffPlayers: {
+      A: inRound ? pick("A", game.round - 1) : null,
+      B: inRound ? pick("B", game.round - 1) : null,
+    },
+    upNext:
+      game.phase === "play" && game.controllingTeam
+        ? pick(game.controllingTeam, game.turns[game.controllingTeam])
+        : null,
     roundResult: game.roundResult && { ...game.roundResult },
     winningScore: game.winningScore,
     decided: isGameDecided(game),

@@ -26,6 +26,8 @@ type GameSocket = Socket<ClientToServerEvents, ServerToClientEvents, object, Soc
  * Messages come from browsers, which anyone can tamper with, so we rebuild
  * each action from known fields instead of trusting what arrived.
  */
+const isTeam = (value: unknown): value is TeamId => TEAM_IDS.includes(value as TeamId);
+
 export function parseHostAction(input: unknown): HostAction | null {
   if (!input || typeof input !== "object") return null;
   const raw = input as Record<string, unknown>;
@@ -35,11 +37,23 @@ export function parseHostAction(input: unknown): HostAction | null {
     case "strike":
     case "nextRound":
     case "newGame":
+    case "skipQuestion":
+    case "undo":
       return { type: raw.type };
+    case "playOrPass":
+      return raw.choice === "play" || raw.choice === "pass" ? { type: "playOrPass", choice: raw.choice } : null;
+    case "adjustScore":
+      return isTeam(raw.team) && Number.isInteger(raw.delta)
+        ? { type: "adjustScore", team: raw.team, delta: raw.delta as number }
+        : null;
+    case "renameTeam":
+      return isTeam(raw.team) && typeof raw.name === "string"
+        ? { type: "renameTeam", team: raw.team, name: raw.name }
+        : null;
     case "reveal":
       return Number.isInteger(raw.index) ? { type: "reveal", index: raw.index as number } : null;
     case "giveControl":
-      return TEAM_IDS.includes(raw.team as TeamId) ? { type: "giveControl", team: raw.team as TeamId } : null;
+      return isTeam(raw.team) ? { type: "giveControl", team: raw.team } : null;
     default:
       return null;
   }

@@ -116,3 +116,59 @@ describe("RoomStore", () => {
     expect(store.hasRoom(active)).toBe(true);
   });
 });
+
+describe("RoomStore gameplay helpers", () => {
+  function gameRoom() {
+    const { store } = makeStore();
+    const { code } = store.createRoom();
+    const ids = ["Ann", "Ben", "Cat", "Dan"].map((name, i) => {
+      const { playerId } = mustJoin(store, code, name);
+      store.pickTeam(code, playerId, i % 2 === 0 ? "A" : "B"); // Ann, Cat → A; Ben, Dan → B
+      return playerId;
+    });
+    store.hostAction(code, { type: "startGame" });
+    return { store, code, ids };
+  }
+
+  it("undoes host actions one step at a time", () => {
+    const { store, code } = gameRoom();
+    store.hostAction(code, { type: "reveal", index: 0 });
+    store.hostAction(code, { type: "strike" });
+    const before = store.getState(code)!.game;
+    expect(store.hostAction(code, { type: "undo" }).ok).toBe(true);
+    const after = store.getState(code)!.game;
+    expect(after.faceoffStrikes).toBe(before.faceoffStrikes - 1);
+    expect(after.slots[0]).not.toBeNull(); // the reveal is still there
+    expect(after.lastEvent.type).toBe("undo");
+    expect(after.lastEvent.seq).toBeGreaterThan(before.lastEvent.seq);
+  });
+
+  it("can undo a buzz, and says so when there's nothing left to undo", () => {
+    const { store, code, ids } = gameRoom();
+    store.buzz(code, ids[1]);
+    store.hostAction(code, { type: "undo" });
+    expect(store.getState(code)!.game.buzz).toBeNull();
+    store.hostAction(code, { type: "undo" }); // undoes startGame
+    expect(store.getState(code)!.game.phase).toBe("lobby");
+    expect(store.hostAction(code, { type: "undo" })).toEqual({ ok: false, error: "There's nothing to undo." });
+  });
+
+  it("names who faces off each round and who answers next", () => {
+    const { store, code } = gameRoom();
+    expect(store.getState(code)!.game.faceoffPlayers).toEqual({ A: "Ann", B: "Ben" });
+    store.hostAction(code, { type: "reveal", index: 0 });
+    store.hostAction(code, { type: "giveControl", team: "A" });
+    expect(store.getState(code)!.game.upNext).toBe("Ann");
+    store.hostAction(code, { type: "strike" });
+    expect(store.getState(code)!.game.upNext).toBe("Cat");
+    store.hostAction(code, { type: "strike" });
+    expect(store.getState(code)!.game.upNext).toBe("Ann"); // back to the start
+  });
+
+  it("renames teams, within limits", () => {
+    const { store, code } = gameRoom();
+    expect(store.hostAction(code, { type: "renameTeam", team: "A", name: "  The   Smiths " }).ok).toBe(true);
+    expect(store.getState(code)!.teams.A.name).toBe("The Smiths");
+    expect(store.hostAction(code, { type: "renameTeam", team: "B", name: "" }).ok).toBe(false);
+  });
+});
