@@ -1,0 +1,948 @@
+{
+  "questions": [
+    {
+      "id": "q001",
+      "prompt": "Name something people put on top of a Christmas tree",
+      "answers": [
+        {
+          "text": "Star",
+          "points": 46
+        },
+        {
+          "text": "Angel",
+          "points": 28
+        },
+        {
+          "text": "Bow",
+          "points": 8
+        },
+        {
+          "text": "Snowflake",
+          "points": 6
+        },
+        {
+          "text": "Santa hat",
+          "points": 4
+        },
+        {
+          "text": "Lights",
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "q002",
+      "prompt": "Name a food people eat way too much of over the holidays",
+      "answers": [
+        {
+          "text": "Cookies",
+          "points": 31
+        },
+        {
+          "text": "Turkey",
+          "points": 22
+        },
+        {
+          "text": "Chocolate",
+          "points": 15
+        },
+        {
+          "text": "Ham",
+          "points": 10
+        },
+        {
+          "text": "Pie",
+          "points": 9
+        },
+        {
+          "text": "Stuffing",
+          "points": 6
+        }
+      ]
+    },
+    {
+      "id": "q003",
+      "prompt": "Name something you might find in a stocking",
+      "answers": [
+        {
+          "text": "Candy",
+          "points": 38
+        },
+        {
+          "text": "Socks",
+          "points": 17
+        },
+        {
+          "text": "Gift card",
+          "points": 12
+        },
+        {
+          "text": "Orange",
+          "points": 10
+        },
+        {
+          "text": "Toothbrush",
+          "points": 7
+        },
+        {
+          "text": "Lip balm",
+          "points": 5
+        },
+        {
+          "text": "Coal",
+          "points": 4
+        }
+      ]
+    },
+    {
+      "id": "q004",
+      "prompt": "Name a reason you might be late to a family dinner",
+      "answers": [
+        {
+          "text": "Traffic",
+          "points": 36
+        },
+        {
+          "text": "Snow / weather",
+          "points": 22
+        },
+        {
+          "text": "Overslept",
+          "points": 12
+        },
+        {
+          "text": "Kids",
+          "points": 11
+        },
+        {
+          "text": "Couldn't find parking",
+          "points": 7
+        },
+        {
+          "text": "Wrapping gifts",
+          "points": 5
+        }
+      ]
+    },
+    {
+      "id": "q005",
+      "prompt": "Name something people do on New Year's Eve at midnight",
+      "answers": [
+        {
+          "text": "Kiss",
+          "points": 41
+        },
+        {
+          "text": "Cheer / shout",
+          "points": 19
+        },
+        {
+          "text": "Toast / drink",
+          "points": 17
+        },
+        {
+          "text": "Watch fireworks",
+          "points": 11
+        },
+        {
+          "text": "Sing",
+          "points": 5
+        },
+        {
+          "text": "Make a resolution",
+          "points": 4
+        }
+      ]
+    },
+    {
+      "id": "q006",
+      "prompt": "Name a popular New Year's resolution",
+      "answers": [
+        {
+          "text": "Lose weight",
+          "points": 39
+        },
+        {
+          "text": "Exercise more",
+          "points": 22
+        },
+        {
+          "text": "Save money",
+          "points": 14
+        },
+        {
+          "text": "Eat healthier",
+          "points": 10
+        },
+        {
+          "text": "Quit smoking",
+          "points": 7
+        },
+        {
+          "text": "Read more",
+          "points": 4
+        }
+      ]
+    },
+    {
+      "id": "q007",
+      "prompt": "Name something that goes wrong when you put up holiday lights",
+      "answers": [
+        {
+          "text": "Bulbs burn out",
+          "points": 33
+        },
+        {
+          "text": "Tangled",
+          "points": 27
+        },
+        {
+          "text": "Fall off the ladder",
+          "points": 14
+        },
+        {
+          "text": "Fuse blows",
+          "points": 10
+        },
+        {
+          "text": "Not enough lights",
+          "points": 8
+        },
+        {
+          "text": "Wrong color",
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "q008",
+      "prompt": "Name a winter sport",
+      "answers": [
+        {
+          "text": "Skiing",
+          "points": 34
+        },
+        {
+          "text": "Hockey",
+          "points": 27
+        },
+        {
+          "text": "Snowboarding",
+          "points": 16
+        },
+        {
+          "text": "Ice skating",
+          "points": 12
+        },
+        {
+          "text": "Curling",
+          "points": 6
+        },
+        {
+          "text": "Sledding",
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "q009",
+      "prompt": "Name something you shovel",
+      "answers": [
+        {
+          "text": "Snow",
+          "points": 71
+        },
+        {
+          "text": "Dirt",
+          "points": 13
+        },
+        {
+          "text": "Sand",
+          "points": 6
+        },
+        {
+          "text": "Gravel",
+          "points": 4
+        },
+        {
+          "text": "Manure",
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "q010",
+      "prompt": "Name something people leave out for Santa",
+      "answers": [
+        {
+          "text": "Cookies",
+          "points": 58
+        },
+        {
+          "text": "Milk",
+          "points": 29
+        },
+        {
+          "text": "Carrots",
+          "points": 7
+        },
+        {
+          "text": "A note",
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "q011",
+      "prompt": "Name one of Santa's reindeer (or a famous reindeer)",
+      "answers": [
+        {
+          "text": "Rudolph",
+          "points": 44
+        },
+        {
+          "text": "Dasher",
+          "points": 14
+        },
+        {
+          "text": "Comet",
+          "points": 10
+        },
+        {
+          "text": "Blitzen",
+          "points": 9
+        },
+        {
+          "text": "Prancer",
+          "points": 8
+        },
+        {
+          "text": "Donner",
+          "points": 6
+        },
+        {
+          "text": "Cupid",
+          "points": 4
+        }
+      ]
+    },
+    {
+      "id": "q012",
+      "prompt": "Name something you wear to stay warm",
+      "answers": [
+        {
+          "text": "Jacket / coat",
+          "points": 34
+        },
+        {
+          "text": "Gloves / mittens",
+          "points": 22
+        },
+        {
+          "text": "Hat / toque",
+          "points": 19
+        },
+        {
+          "text": "Scarf",
+          "points": 13
+        },
+        {
+          "text": "Boots",
+          "points": 6
+        },
+        {
+          "text": "Sweater",
+          "points": 4
+        }
+      ]
+    },
+    {
+      "id": "q013",
+      "prompt": "Name a gift that's easy to regift",
+      "answers": [
+        {
+          "text": "Candle",
+          "points": 29
+        },
+        {
+          "text": "Gift card",
+          "points": 21
+        },
+        {
+          "text": "Wine",
+          "points": 17
+        },
+        {
+          "text": "Socks",
+          "points": 12
+        },
+        {
+          "text": "Mug",
+          "points": 9
+        },
+        {
+          "text": "Fruitcake",
+          "points": 6
+        }
+      ]
+    },
+    {
+      "id": "q014",
+      "prompt": "Name something a houseguest might overstay",
+      "answers": [
+        {
+          "text": "Their welcome",
+          "points": 52
+        },
+        {
+          "text": "Vacation",
+          "points": 14
+        },
+        {
+          "text": "Dinner",
+          "points": 12
+        },
+        {
+          "text": "The weekend",
+          "points": 10
+        },
+        {
+          "text": "A party",
+          "points": 7
+        }
+      ]
+    },
+    {
+      "id": "q015",
+      "prompt": "Name something people do the day after a big holiday",
+      "answers": [
+        {
+          "text": "Sleep in",
+          "points": 30
+        },
+        {
+          "text": "Return gifts",
+          "points": 24
+        },
+        {
+          "text": "Eat leftovers",
+          "points": 22
+        },
+        {
+          "text": "Shop sales",
+          "points": 13
+        },
+        {
+          "text": "Clean up",
+          "points": 8
+        }
+      ]
+    },
+    {
+      "id": "q016",
+      "prompt": "Name a board game families play",
+      "answers": [
+        {
+          "text": "Monopoly",
+          "points": 38
+        },
+        {
+          "text": "Scrabble",
+          "points": 17
+        },
+        {
+          "text": "Clue",
+          "points": 13
+        },
+        {
+          "text": "Sorry!",
+          "points": 10
+        },
+        {
+          "text": "Trivial Pursuit",
+          "points": 8
+        },
+        {
+          "text": "Checkers",
+          "points": 6
+        },
+        {
+          "text": "Chess",
+          "points": 4
+        }
+      ]
+    },
+    {
+      "id": "q017",
+      "prompt": "Name something you'd find in a kitchen junk drawer",
+      "answers": [
+        {
+          "text": "Batteries",
+          "points": 26
+        },
+        {
+          "text": "Rubber bands",
+          "points": 20
+        },
+        {
+          "text": "Pens",
+          "points": 18
+        },
+        {
+          "text": "Tape",
+          "points": 13
+        },
+        {
+          "text": "Keys",
+          "points": 10
+        },
+        {
+          "text": "Takeout menus",
+          "points": 6
+        },
+        {
+          "text": "Scissors",
+          "points": 5
+        }
+      ]
+    },
+    {
+      "id": "q018",
+      "prompt": "Name something people are afraid of",
+      "answers": [
+        {
+          "text": "Spiders",
+          "points": 33
+        },
+        {
+          "text": "Heights",
+          "points": 24
+        },
+        {
+          "text": "Snakes",
+          "points": 17
+        },
+        {
+          "text": "Clowns",
+          "points": 9
+        },
+        {
+          "text": "Public speaking",
+          "points": 8
+        },
+        {
+          "text": "The dark",
+          "points": 6
+        }
+      ]
+    },
+    {
+      "id": "q019",
+      "prompt": "Name something that has a lot of buttons",
+      "answers": [
+        {
+          "text": "Remote control",
+          "points": 37
+        },
+        {
+          "text": "Keyboard",
+          "points": 21
+        },
+        {
+          "text": "Phone",
+          "points": 13
+        },
+        {
+          "text": "Shirt / coat",
+          "points": 12
+        },
+        {
+          "text": "Calculator",
+          "points": 8
+        },
+        {
+          "text": "Elevator",
+          "points": 5
+        }
+      ]
+    },
+    {
+      "id": "q020",
+      "prompt": "Name something you might lose in the couch cushions",
+      "answers": [
+        {
+          "text": "Remote",
+          "points": 40
+        },
+        {
+          "text": "Coins",
+          "points": 25
+        },
+        {
+          "text": "Phone",
+          "points": 14
+        },
+        {
+          "text": "Keys",
+          "points": 11
+        },
+        {
+          "text": "Snacks",
+          "points": 5
+        },
+        {
+          "text": "Pens",
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "q021",
+      "prompt": "Name an animal you might see in the snow",
+      "answers": [
+        {
+          "text": "Deer",
+          "points": 28
+        },
+        {
+          "text": "Polar bear",
+          "points": 21
+        },
+        {
+          "text": "Penguin",
+          "points": 16
+        },
+        {
+          "text": "Rabbit",
+          "points": 13
+        },
+        {
+          "text": "Fox",
+          "points": 10
+        },
+        {
+          "text": "Moose",
+          "points": 8
+        }
+      ]
+    },
+    {
+      "id": "q022",
+      "prompt": "Name something you do before going to bed",
+      "answers": [
+        {
+          "text": "Brush teeth",
+          "points": 44
+        },
+        {
+          "text": "Shower / bath",
+          "points": 17
+        },
+        {
+          "text": "Read",
+          "points": 12
+        },
+        {
+          "text": "Pray",
+          "points": 9
+        },
+        {
+          "text": "Check phone",
+          "points": 8
+        },
+        {
+          "text": "Set alarm",
+          "points": 6
+        }
+      ]
+    },
+    {
+      "id": "q023",
+      "prompt": "Name a reason the family dog might get in trouble",
+      "answers": [
+        {
+          "text": "Chewing things",
+          "points": 34
+        },
+        {
+          "text": "Peeing inside",
+          "points": 22
+        },
+        {
+          "text": "Eating food off the table",
+          "points": 19
+        },
+        {
+          "text": "Barking",
+          "points": 12
+        },
+        {
+          "text": "Digging",
+          "points": 6
+        },
+        {
+          "text": "Jumping on guests",
+          "points": 4
+        }
+      ]
+    },
+    {
+      "id": "q024",
+      "prompt": "Name something grandparents always say",
+      "answers": [
+        {
+          "text": "You've grown so much",
+          "points": 31
+        },
+        {
+          "text": "Back in my day",
+          "points": 24
+        },
+        {
+          "text": "Eat more",
+          "points": 17
+        },
+        {
+          "text": "Wear a sweater",
+          "points": 11
+        },
+        {
+          "text": "When are you getting married?",
+          "points": 9
+        },
+        {
+          "text": "I love you",
+          "points": 5
+        }
+      ]
+    },
+    {
+      "id": "q025",
+      "prompt": "Name something people burn by accident in the kitchen",
+      "answers": [
+        {
+          "text": "Toast",
+          "points": 36
+        },
+        {
+          "text": "Cookies",
+          "points": 20
+        },
+        {
+          "text": "Rice",
+          "points": 11
+        },
+        {
+          "text": "Their hand",
+          "points": 11
+        },
+        {
+          "text": "Popcorn",
+          "points": 10
+        },
+        {
+          "text": "Bacon",
+          "points": 8
+        }
+      ]
+    },
+    {
+      "id": "q026",
+      "prompt": "Name a fruit that's often in a fruit basket",
+      "answers": [
+        {
+          "text": "Apple",
+          "points": 36
+        },
+        {
+          "text": "Orange",
+          "points": 28
+        },
+        {
+          "text": "Banana",
+          "points": 18
+        },
+        {
+          "text": "Grapes",
+          "points": 9
+        },
+        {
+          "text": "Pear",
+          "points": 6
+        }
+      ]
+    },
+    {
+      "id": "q027",
+      "prompt": "Name something you might build out of snow",
+      "answers": [
+        {
+          "text": "Snowman",
+          "points": 62
+        },
+        {
+          "text": "Fort",
+          "points": 19
+        },
+        {
+          "text": "Igloo",
+          "points": 9
+        },
+        {
+          "text": "Snow angel",
+          "points": 5
+        },
+        {
+          "text": "Snowballs",
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "q028",
+      "prompt": "Name a holiday movie snack",
+      "answers": [
+        {
+          "text": "Popcorn",
+          "points": 56
+        },
+        {
+          "text": "Candy",
+          "points": 15
+        },
+        {
+          "text": "Chips",
+          "points": 10
+        },
+        {
+          "text": "Hot chocolate",
+          "points": 9
+        },
+        {
+          "text": "Cookies",
+          "points": 6
+        }
+      ]
+    },
+    {
+      "id": "q029",
+      "prompt": "Name something people forget to bring on a trip",
+      "answers": [
+        {
+          "text": "Toothbrush",
+          "points": 30
+        },
+        {
+          "text": "Phone charger",
+          "points": 26
+        },
+        {
+          "text": "Underwear",
+          "points": 14
+        },
+        {
+          "text": "Passport / ID",
+          "points": 11
+        },
+        {
+          "text": "Medication",
+          "points": 8
+        },
+        {
+          "text": "Socks",
+          "points": 5
+        }
+      ]
+    },
+    {
+      "id": "q030",
+      "prompt": "Name a chore kids try to get out of",
+      "answers": [
+        {
+          "text": "Dishes",
+          "points": 34
+        },
+        {
+          "text": "Cleaning their room",
+          "points": 30
+        },
+        {
+          "text": "Taking out the trash",
+          "points": 15
+        },
+        {
+          "text": "Laundry",
+          "points": 9
+        },
+        {
+          "text": "Vacuuming",
+          "points": 6
+        },
+        {
+          "text": "Walking the dog",
+          "points": 4
+        }
+      ]
+    },
+    {
+      "id": "q031",
+      "prompt": "Name something that comes in a pair",
+      "answers": [
+        {
+          "text": "Socks",
+          "points": 31
+        },
+        {
+          "text": "Shoes",
+          "points": 28
+        },
+        {
+          "text": "Earrings",
+          "points": 14
+        },
+        {
+          "text": "Gloves",
+          "points": 11
+        },
+        {
+          "text": "Twins",
+          "points": 7
+        },
+        {
+          "text": "Dice",
+          "points": 4
+        }
+      ]
+    },
+    {
+      "id": "q032",
+      "prompt": "Name a job that requires a uniform",
+      "answers": [
+        {
+          "text": "Police officer",
+          "points": 33
+        },
+        {
+          "text": "Nurse / doctor",
+          "points": 23
+        },
+        {
+          "text": "Firefighter",
+          "points": 16
+        },
+        {
+          "text": "Soldier",
+          "points": 12
+        },
+        {
+          "text": "Mail carrier",
+          "points": 8
+        },
+        {
+          "text": "Chef",
+          "points": 5
+        }
+      ]
+    }
+  ]
+}
