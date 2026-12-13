@@ -24,6 +24,14 @@ async function main() {
   httpServer.on("request", (req, res) => {
     // Socket.IO answers its own requests (under /socket.io/); Next.js gets the rest.
     if (req.url?.startsWith("/socket.io/")) return;
+
+    // Health check: the hosting service calls this to confirm the server is up.
+    if (req.url === "/healthz") {
+      res.writeHead(200, { "Content-Type": "text/plain" });
+      res.end("ok");
+      return;
+    }
+
     handle(req, res);
   });
 

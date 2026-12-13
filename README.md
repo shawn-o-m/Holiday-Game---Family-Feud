@@ -17,6 +17,12 @@ families face off to guess the most popular answers to survey questions.
 server, but there's no gameplay yet. Read the full plan in
 [`docs/PLAN.md`](docs/PLAN.md).
 
+## Play it
+
+The live app runs on [Render](https://render.com)'s free plan. The free plan
+sleeps after 15 minutes without visitors, so the first visit can take about a
+minute to wake it up. Open it a minute before game night.
+
 ## Run it on your computer
 
 You need [Node.js](https://nodejs.org/) version 22 (the "LTS" download) and
@@ -52,6 +58,7 @@ with a green dot.
 | `src/components/` | Reusable pieces of UI |
 | `src/lib/` | Game logic in plain TypeScript, with tests next to it |
 | `.github/workflows/ci.yml` | The automatic checks that run on every PR |
+| `render.yaml` | How Render builds and runs the live app |
 | `docs/PLAN.md` | The project plan |
 
 ## How we work on this repo
@@ -64,7 +71,7 @@ Every change goes through the same loop, even small ones:
 4. Open a **pull request** (PR) so the change can be reviewed.
 5. Automatic **checks** (CI) run on the PR: lint, type check, tests, build.
 6. Shawn **reviews and merges** the PR into `main`.
-7. `main` is **deployed** automatically (added in Milestone 3).
+7. Once CI passes on `main`, **Render deploys it** automatically.
 
 The details, and the reasons behind each step, are in
 [`docs/PLAN.md`](docs/PLAN.md#6-how-we-work-git-and-github-workflow).

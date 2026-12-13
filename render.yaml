@@ -1,0 +1,19 @@
+# Render "Blueprint": describes how Render should build and run the app.
+# Keeping this in the repo ("infrastructure as code") means the hosting setup
+# is versioned and reviewed in PRs, just like the code.
+# Reference: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: holiday-face-off
+    runtime: node
+    plan: free
+    region: oregon
+    branch: main
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    # Deploy a new commit on main only after its GitHub checks (CI) pass.
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
