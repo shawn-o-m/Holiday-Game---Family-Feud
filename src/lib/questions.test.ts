@@ -4,8 +4,8 @@ import { QUESTION_BANK, findQuestionProblems, type Question } from "./questions"
 // These tests check the real question file. If you add a question with a
 // mistake, CI fails and the message says exactly what to fix.
 describe("the question bank", () => {
-  it("has enough questions for several games", () => {
-    expect(QUESTION_BANK.length).toBeGreaterThanOrEqual(20);
+  it("has at least 200 questions, so games rarely repeat", () => {
+    expect(QUESTION_BANK.length).toBeGreaterThanOrEqual(200);
   });
 
   it("only has valid questions", () => {
