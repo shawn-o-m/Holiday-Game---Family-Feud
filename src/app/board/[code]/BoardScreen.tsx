@@ -8,6 +8,8 @@ import { GameBoard } from "@/components/GameBoard";
 import { BEAT_MS } from "@/lib/revealBeat";
 import { Confetti, RoundCard, WinnerScreen } from "@/components/ShowMoments";
 import { SoundButton, useSoundEnabled } from "@/components/SoundButton";
+import { FullscreenButton, useWakeLock } from "@/components/TvTools";
+import Link from "next/link";
 import { useBoardSounds } from "@/components/useBoardSounds";
 import { useRevealBeat } from "@/components/useRevealBeat";
 import { TeamColumns } from "@/components/TeamColumns";
@@ -18,6 +20,7 @@ export function BoardScreen({ code }: { code: string }) {
   const [state, setState] = useState<RoomState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const soundOn = useSoundEnabled();
+  useWakeLock();
   const beat = useRevealBeat(state?.game ?? null);
   // The event that was on screen when the board opened: big moments only
   // play for events after it (not when someone reloads the TV mid-game).
@@ -59,7 +62,10 @@ export function BoardScreen({ code }: { code: string }) {
     const celebrate = event === "award" || event === "end" || event === "fastWin";
     return (
       <main className="screen board">
-        <SoundButton />
+        <div className="board-tools">
+          <FullscreenButton />
+          <SoundButton />
+        </div>
         {game.phase === "fastRound" ? (
           <FastRoundBoard state={state} />
         ) : game.phase === "gameOver" ? (
@@ -80,7 +86,10 @@ export function BoardScreen({ code }: { code: string }) {
 
   return (
     <main className="screen board">
-      <SoundButton />
+      <div className="board-tools">
+        <FullscreenButton />
+        <SoundButton />
+      </div>
       <h1 className="title">Holiday Face-Off</h1>
       <div className="join-panel">
         {origin && <QRCodeSVG value={joinUrl} size={180} marginSize={2} className="qr" />}
@@ -95,6 +104,9 @@ export function BoardScreen({ code }: { code: string }) {
       </div>
       <TeamColumns state={state} size="large" />
       {!state.hostConnected && <p className="hint">Waiting for the host to reconnect…</p>}
+      <p className="hint tv-help-link">
+        Not on the TV yet? <Link href="/tv">How to put this on your TV</Link>
+      </p>
     </main>
   );
 }

@@ -85,7 +85,8 @@ export default function HostPage() {
           Open the board on the TV:{" "}
           <Link href={`/board/${state.code}`} target="_blank">
             open board ↗
-          </Link>
+          </Link>{" "}
+          (<Link href="/tv" target="_blank">how?</Link>)
         </li>
         <li>Everyone scans the QR code on the TV, or goes to this site and taps &quot;Join a game&quot;.</li>
         <li>When both teams are ready, tap Start. Keep this screen to yourself: it shows every answer!</li>

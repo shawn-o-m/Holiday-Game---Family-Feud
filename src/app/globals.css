@@ -675,11 +675,42 @@ a.button {
 
 /* ---------- Sound button ---------- */
 
-.sound-button {
+.board-tools {
+  font-size: 0.9rem;
   position: fixed;
   top: 1rem;
   right: 1rem;
   z-index: 5;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.tv-button,
+.board-tools .sound-button {
+  font-size: inherit;
+}
+
+.tv-button {
+  padding: 0.5rem 0.9rem;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  background: transparent;
+  color: var(--muted);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Tuck the buttons away in full screen until the mouse comes near. */
+:fullscreen .board-tools {
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+:fullscreen .board-tools:hover {
+  opacity: 1;
+}
+
+.sound-button {
   padding: 0.5rem 0.9rem;
   border-radius: 999px;
   border: 2px solid var(--gold);
@@ -1447,4 +1478,47 @@ a.button {
   border-color: var(--red);
   color: var(--red);
   animation: suspense 0.4s ease-in-out infinite alternate;
+}
+
+/* On big screens (e.g. a laptop driving a 4K TV), scale the whole board up:
+   every size on the board is in rem, so growing the root font grows it all. */
+html:has(.board) {
+  font-size: clamp(16px, min(1vw, 1.78vh), 40px);
+}
+
+/* ---------- TV setup guide ---------- */
+
+.tv-guide {
+  max-width: 44rem;
+  text-align: left;
+  align-items: stretch;
+}
+
+.tv-guide h1 {
+  text-align: center;
+  color: var(--gold);
+}
+
+.tv-guide section {
+  padding: 1rem 1.25rem;
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.tv-guide h2 {
+  font-size: 1.2rem;
+  margin-bottom: 0.5rem;
+}
+
+.tv-guide ol,
+.tv-guide ul {
+  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  color: var(--muted);
+}
+
+.tv-guide strong {
+  color: var(--text);
 }
