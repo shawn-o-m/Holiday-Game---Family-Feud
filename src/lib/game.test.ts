@@ -298,3 +298,29 @@ describe("turns, skipping and score fixes", () => {
     expect(refused(s, { type: "adjustScore", team: "A", delta: 0 })).toMatch(/whole number/);
   });
 });
+
+describe("family questions", () => {
+  const pet = (text: string, points: number) => ({ text, points });
+  const family = [{ id: "fam-001", prompt: "Name a family pet", answers: [pet("Rex", 50), pet("Tom", 30), pet("Bo", 10)] }];
+
+  it("plays family questions first, or only them", () => {
+    let s = play(newGame(), { type: "useFamilyQuestions", questions: family, mode: "first" });
+    expect(s.upcoming[0]).toBe("fam-001");
+    expect(s.upcoming).toHaveLength(QUESTIONS.length + 1);
+    s = play(s, start);
+    expect(s.question?.prompt).toBe("Name a family pet");
+
+    const only = play(newGame(), { type: "useFamilyQuestions", questions: family, mode: "only" });
+    expect(only.upcoming).toEqual(["fam-001"]);
+    // A new game keeps the family's choice.
+    expect(play(only, { type: "newGame" }).upcoming).toEqual(["fam-001"]);
+  });
+
+  it("can be turned off, and only changes in the lobby", () => {
+    const off = play(newGame(), { type: "useFamilyQuestions", questions: family, mode: "off" });
+    expect(off.upcoming).not.toContain("fam-001");
+    expect(refused(newGame(), { type: "useFamilyQuestions", questions: [], mode: "only" })).toMatch(/no family questions/);
+    const started = play(newGame(), start);
+    expect(refused(started, { type: "useFamilyQuestions", questions: family, mode: "first" })).toMatch(/before the game/);
+  });
+});

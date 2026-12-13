@@ -308,6 +308,7 @@ export function publicGame(game: GameState, players: PublicPlayer[]): PublicGame
     decided: isGameDecided(game),
     questionsLeft: game.upcoming.length,
     fast: game.fast && publicFastRound(game.fast),
+    family: { count: game.family.questions.length, mode: game.family.mode },
     lastEvent: { ...game.lastEvent },
   };
 }

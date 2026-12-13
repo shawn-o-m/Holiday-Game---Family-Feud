@@ -36,3 +36,21 @@ Each one looks like this:
 
 Run `npm test` before opening your PR. If anything is wrong, the test output
 says which question and what to fix. The same test runs in CI on your PR.
+
+## Family questions from the app
+
+You can also write questions in the app at **/questions** (linked from the home
+page). They're saved on that device only, and the host picks them in the lobby:
+"Play them first" or "Only family questions".
+
+To make favourites part of the game for **everyone**, add them to the repo:
+
+1. On the /questions page, tap **Export to a file**. You get
+   `holiday-face-off-family-questions.json`, in the same shape as
+   `src/data/questions.json`.
+2. Make a branch, e.g. `git switch -c questions/family-favourites`.
+3. Copy the questions you want from the exported file into the `questions` list
+   in `src/data/questions.json`, and change each id from `fam-001`, `fam-002`, …
+   to the next bank numbers (`q218`, `q219`, …).
+4. Run `npm test`. It checks the rules above, and that no id or prompt is repeated.
+5. Commit, push, open a PR, and watch CI check your questions.

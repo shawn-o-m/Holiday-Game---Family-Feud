@@ -8,6 +8,7 @@ import type {
   ServerToClientEvents,
   TeamId,
 } from "../lib/protocol";
+import { FAMILY_MODES, parseFamilyQuestions, type FamilyMode } from "../lib/familyQuestions";
 import { TEAM_IDS } from "../lib/protocol";
 import { RoomStore } from "../lib/rooms";
 import { serverVersion } from "../lib/version";
@@ -58,6 +59,11 @@ export function parseHostAction(input: unknown): HostAction | null {
       return Number.isInteger(raw.index) ? { type: "reveal", index: raw.index as number } : null;
     case "giveControl":
       return isTeam(raw.team) ? { type: "giveControl", team: raw.team } : null;
+    case "useFamilyQuestions": {
+      if (!FAMILY_MODES.includes(raw.mode as FamilyMode)) return null;
+      const parsed = parseFamilyQuestions(raw.questions ?? []);
+      return parsed.ok ? { type: "useFamilyQuestions", questions: parsed.data, mode: raw.mode as FamilyMode } : null;
+    }
     case "setFaceoffTimer":
       return Number.isInteger(raw.seconds) ? { type: "setFaceoffTimer", seconds: raw.seconds as number } : null;
     case "startFastRound":

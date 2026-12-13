@@ -1522,3 +1522,102 @@ html:has(.board) {
 .tv-guide strong {
   color: var(--text);
 }
+
+/* ---------- Family questions ---------- */
+
+.family-picker {
+  width: 100%;
+  max-width: 36rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.editor {
+  max-width: 40rem;
+}
+
+.editor-form,
+.editor-list {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, 0.06);
+  text-align: left;
+}
+
+.editor-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.editor input {
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid rgba(169, 184, 204, 0.4);
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--text);
+  font-size: 1.05rem;
+  min-width: 0;
+}
+
+.editor-answers {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.editor-answers li {
+  display: grid;
+  grid-template-columns: 1fr 5rem;
+  gap: 0.4rem;
+}
+
+.editor-problems {
+  padding-left: 1.25rem;
+}
+
+.editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.editor-actions .button {
+  min-width: 0;
+  flex: 1 1 10rem;
+}
+
+.editor-list ol {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.editor-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid rgba(169, 184, 204, 0.15);
+}
+
+.editor-row-actions {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.editor-row-actions .button {
+  min-width: 0;
+  padding: 0.4rem 0.8rem;
+  font-size: 0.9rem;
+}

@@ -2,6 +2,7 @@
 // over Socket.IO, with its exact shape. Both sides import these types, so
 // TypeScript catches it if they ever disagree.
 
+import type { FamilyMode } from "./familyQuestions";
 import type { PublicFastRound } from "./fastRound";
 import type { GameAction, GameEventType, Phase } from "./game";
 import type { Question } from "./questions";
@@ -49,6 +50,8 @@ export interface PublicGameState {
   questionsLeft: number;
   /** The bonus game, once it starts. */
   fast: PublicFastRound | null;
+  /** How many family-written questions are in this game, and how they're used. */
+  family: { count: number; mode: FamilyMode };
   lastEvent: { seq: number; type: GameEventType; index?: number };
 }
 
