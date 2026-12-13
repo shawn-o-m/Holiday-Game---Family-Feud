@@ -58,8 +58,30 @@ export function useBoardSounds(state: RoomState | null, soundOn: boolean, beat: 
       case "start":
         if (phase === "faceoff") playRoundStart();
         return;
+      case "fastStart":
+      case "fastClock":
+        return playRoundStart();
+      case "fastReveal":
+      case "fastEnd":
+        return playDing();
+      case "fastDuplicate":
+        return playStrike();
+      case "fastWin":
+        playDing();
+        setTimeout(playFanfare, 500);
+        return;
     }
   }, [event, phase, hasBuzz, soundOn, beat]);
+
+  // Fast Round: a buzzer when the clock runs out.
+  const clockEndsAt = state?.game.fast?.stage === "answering" ? state.game.fast.clockEndsAt : null;
+  useEffect(() => {
+    if (!soundOn || clockEndsAt === null) return;
+    const wait = clockEndsAt - Date.now();
+    if (wait < 0) return;
+    const timer = setTimeout(playStrike, wait);
+    return () => clearTimeout(timer);
+  }, [clockEndsAt, soundOn]);
 
   // Theme music: plays in the lobby, stops once the game starts.
   useEffect(() => {

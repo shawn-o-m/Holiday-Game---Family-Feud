@@ -208,7 +208,13 @@ describe("parseHostAction", () => {
     expect(parseHostAction({ type: "playOrPass", choice: "pass", extra: 1 })).toEqual({ type: "playOrPass", choice: "pass" });
     expect(parseHostAction({ type: "adjustScore", team: "A", delta: -10 })).toEqual({ type: "adjustScore", team: "A", delta: -10 });
     expect(parseHostAction({ type: "renameTeam", team: "B", name: "Smiths" })).toEqual({ type: "renameTeam", team: "B", name: "Smiths" });
+    // The clock time is added by the server, never taken from the browser.
+    expect(parseHostAction({ type: "fastStartClock", now: 0 })).toEqual({ type: "fastStartClock" });
+    expect(parseHostAction({ type: "fastAnswer", index: null })).toEqual({ type: "fastAnswer", index: null });
+    expect(parseHostAction({ type: "startFastRound", team: "B" })).toEqual({ type: "startFastRound", team: "B" });
     for (const bad of [
+      { type: "fastAnswer", index: "1" },
+      { type: "startFastRound", team: "C" },
       { type: "playOrPass", choice: "maybe" },
       { type: "adjustScore", team: "A", delta: 1.5 },
       { type: "renameTeam", team: "C", name: "x" },

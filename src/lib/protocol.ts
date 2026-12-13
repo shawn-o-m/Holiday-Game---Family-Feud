@@ -2,6 +2,7 @@
 // over Socket.IO, with its exact shape. Both sides import these types, so
 // TypeScript catches it if they ever disagree.
 
+import type { PublicFastRound } from "./fastRound";
 import type { GameAction, GameEventType, Phase } from "./game";
 import type { Question } from "./questions";
 
@@ -44,6 +45,8 @@ export interface PublicGameState {
   /** True when the next "next round" will end the game. */
   decided: boolean;
   questionsLeft: number;
+  /** The bonus game, once it starts. */
+  fast: PublicFastRound | null;
   lastEvent: { seq: number; type: GameEventType; index?: number };
 }
 
@@ -58,7 +61,9 @@ export interface RoomState {
 
 /** What the host can do. Buzzing is for players, so it's left out. */
 export type HostAction =
-  | Exclude<GameAction, { type: "buzz" }>
+  | Exclude<GameAction, { type: "buzz" } | { type: "fastStartClock" }>
+  // The server adds the time when the clock starts, so every screen agrees.
+  | { type: "fastStartClock" }
   | { type: "undo" }
   | { type: "renameTeam"; team: TeamId; name: string };
 
@@ -94,6 +99,15 @@ export interface ServerToClientEvents {
   "server:version": (version: string) => void;
   /** Only sent to the host: the current question with every answer. */
   "host:question": (question: Question | null) => void;
+  /** Only sent to the host during the Fast Round: every question and answer given so far. */
+  "host:fast": (fast: HostFastView | null) => void;
   /** The room no longer exists (for example, it expired). */
   "room:closed": () => void;
+}
+
+/** What the host sees in the Fast Round: every answer, so they can match what players say. */
+export interface HostFastView {
+  questions: Question[];
+  /** answers[player][question]: the survey answer index, or null for no match. */
+  answers: [(number | null)[], (number | null)[]];
 }

@@ -120,7 +120,39 @@ export function hostGuide(state: RoomState): HostGuide {
         ...base,
         step: "Game over",
         instruction: A === B ? "It's a tie!" : `${name(A > B ? "A" : "B")} wins the game, ${Math.max(A, B)} to ${Math.min(A, B)}!`,
-        actions: [{ label: "New game, same teams", action: { type: "newGame" }, primary: true }],
+        actions: [
+          ...(A !== B
+            ? [{ label: "Play the Fast Round", action: { type: "startFastRound" } as HostAction, primary: true }]
+            : (["A", "B"] as const).map((team) => ({
+                label: `Fast Round for ${name(team)}`,
+                action: { type: "startFastRound", team } as HostAction,
+                team,
+              }))),
+          { label: "New game, same teams", action: { type: "newGame" } },
+        ],
+      };
+    }
+
+    case "fastRound": {
+      // The Fast Round has its own host panel (FastRoundHost); this is the summary line.
+      const f = game.fast!;
+      const player = f.players[f.turn];
+      const lines: Record<typeof f.stage, string> = {
+        pickPlayer:
+          f.turn === 0
+            ? `Fast Round for ${name(f.team)}. Pick the first player below. The second player should leave the room!`
+            : `Bring in the second player, and pick them below.`,
+        ready: `Read each question out loud. ${player} has ${f.turn === 0 ? 20 : 25} seconds. Start the clock when you begin reading.`,
+        answering: `Tap the answer that matches what ${player} says, or "No match". Say "pass" to skip.`,
+        reveal: `Reveal ${player}'s answers one at a time on the TV. Read each one out, then its points.`,
+        done: f.won ? `They won with ${f.total} points!` : `They got ${f.total} of ${f.target} points.`,
+      };
+      return {
+        ...base,
+        step: "Fast Round",
+        instruction: lines[f.stage],
+        actions:
+          f.stage === "done" ? [{ label: "New game, same teams", action: { type: "newGame" }, primary: true }] : [],
       };
     }
   }

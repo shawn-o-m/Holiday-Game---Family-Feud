@@ -3,6 +3,7 @@
 // The phone screen: join with a room code and name, then pick a team.
 // Rendered only in the browser (see page.tsx), because it reads localStorage.
 import { useEffect, useState, type FormEvent } from "react";
+import { FastRoundBoard } from "@/components/FastRoundBoard";
 import { Scoreboard } from "@/components/GameBoard";
 import { TeamColumns } from "@/components/TeamColumns";
 import { enableSound, playBuzzIn } from "@/lib/sound";
@@ -106,6 +107,21 @@ export function PlayScreen() {
     enableSound(); // allowed here because the player just tapped
     playBuzzIn();
   };
+
+  if (playerId && state && state.game.phase === "fastRound" && state.game.fast) {
+    const me = state.players.find((p) => p.id === playerId);
+    const fast = state.game.fast;
+    const myTurn = fast.players[fast.turn] === me?.name && fast.stage !== "done" && fast.stage !== "pickPlayer";
+    return (
+      <main className="screen phone">
+        <p className="eyebrow">
+          {me?.name} · {me?.team ? state.teams[me.team].name : "Watching"}
+        </p>
+        {myTurn && <p className="your-turn">You&apos;re up! Listen to the host.</p>}
+        <FastRoundBoard state={state} compact />
+      </main>
+    );
+  }
 
   if (playerId && state && state.game.phase !== "lobby") {
     const me = state.players.find((p) => p.id === playerId);

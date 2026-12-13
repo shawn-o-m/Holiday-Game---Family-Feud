@@ -1,6 +1,7 @@
 // Room logic: plain TypeScript with no networking, so it's easy to test.
 // The Socket.IO layer (src/server/socketHandlers.ts) calls into this.
 import { randomUUID } from "node:crypto";
+import { publicFastRound } from "./fastRound";
 import { generateRoomCode, normalizeRoomCode } from "./roomCode";
 import {
   applyAction,
@@ -12,6 +13,7 @@ import {
 } from "./game";
 import type {
   HostAction,
+  HostFastView,
   PublicGameState,
   PublicPlayer,
   Result,
@@ -170,6 +172,7 @@ export class RoomStore {
   hostAction(code: string, action: HostAction): Result<null> {
     if (action.type === "undo") return this.undo(code);
     if (action.type === "renameTeam") return this.renameTeam(code, action.team, action.name);
+    if (action.type === "fastStartClock") return this.updateGame(code, { type: "fastStartClock", now: this.now() });
     return this.updateGame(code, action);
   }
 
@@ -210,7 +213,14 @@ export class RoomStore {
 
   /** The current question with all its answers. Only the host should see this. */
   getHostQuestion(code: string): Question | null {
-    return this.rooms.get(code)?.game.question ?? null;
+    const game = this.rooms.get(code)?.game;
+    return game && game.phase !== "fastRound" ? game.question : null;
+  }
+
+  /** The Fast Round with every answer. Only the host should see this. */
+  getHostFast(code: string): HostFastView | null {
+    const fast = this.rooms.get(code)?.game.fast;
+    return fast ? { questions: fast.questions, answers: fast.answers } : null;
   }
 
   private updateGame(code: string, action: GameAction): Result<null> {
@@ -264,7 +274,7 @@ export function publicGame(game: GameState, players: PublicPlayer[]): PublicGame
     const roster = players.filter((p) => p.team === team);
     return roster.length ? roster[count % roster.length].name : null;
   };
-  const inRound = game.phase !== "lobby" && game.phase !== "gameOver";
+  const inRound = game.phase !== "lobby" && game.phase !== "gameOver" && game.phase !== "fastRound";
   return {
     phase: game.phase,
     round: game.round,
@@ -296,6 +306,7 @@ export function publicGame(game: GameState, players: PublicPlayer[]): PublicGame
     winningScore: game.winningScore,
     decided: isGameDecided(game),
     questionsLeft: game.upcoming.length,
+    fast: game.fast && publicFastRound(game.fast),
     lastEvent: { ...game.lastEvent },
   };
 }

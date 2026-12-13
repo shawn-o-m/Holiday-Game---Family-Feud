@@ -34,5 +34,23 @@ export function statusLine(state: RoomState): string {
       if (A === B) return "It's a tie! 🎉";
       return `${name(A > B ? "A" : "B")} wins the game! 🎉`;
     }
+    case "fastRound": {
+      const f = game.fast!;
+      const player = f.players[f.turn];
+      switch (f.stage) {
+        case "pickPlayer":
+          return f.turn === 0
+            ? `Fast Round for ${name(f.team)}! Who goes first?`
+            : `Player 2 for ${name(f.team)}, step up! (Player 1, no hints!)`;
+        case "ready":
+          return `${player}, get ready: ${f.turn === 0 ? 20 : 25} seconds on the clock.`;
+        case "answering":
+          return `${player} is answering…`;
+        case "reveal":
+          return `Let's see ${player}'s answers!`;
+        case "done":
+          return f.won ? `${name(f.team)} wins the Fast Round with ${f.total} points! 🎉` : `${f.total} points. So close!`;
+      }
+    }
   }
 }
