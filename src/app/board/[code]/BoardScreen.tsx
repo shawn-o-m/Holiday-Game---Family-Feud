@@ -3,6 +3,7 @@
 // The TV screen: big room code, a QR code to join, and the team lineups.
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
+import { GameBoard } from "@/components/GameBoard";
 import { TeamColumns } from "@/components/TeamColumns";
 import type { RoomState } from "@/lib/protocol";
 import { getSocket } from "@/lib/socket";
@@ -37,6 +38,17 @@ export function BoardScreen({ code }: { code: string }) {
 
   const joinUrl = `${origin}/play?code=${state.code}`;
   const host = origin.replace(/^https?:\/\//, "");
+
+  if (state.game.phase !== "lobby") {
+    return (
+      <main className="screen board">
+        <GameBoard state={state} />
+        <p className="corner-code">
+          Join: {host}/play · <strong>{state.code}</strong>
+        </p>
+      </main>
+    );
+  }
 
   return (
     <main className="screen board">
