@@ -7,13 +7,14 @@
 // Z undo, Enter does the highlighted next step.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { hostGuide } from "@/lib/hostGuide";
-import type { Phase } from "@/lib/game";
+import { FACEOFF_SECONDS_CHOICES, type Phase } from "@/lib/game";
 import type { HostAction, HostFastView, RoomState, TeamId } from "@/lib/protocol";
 import { TEAM_IDS } from "@/lib/protocol";
 import type { Question } from "@/lib/questions";
 import { getSocket } from "@/lib/socket";
 import { FastRoundHost } from "./FastRoundHost";
 import { Scoreboard } from "./GameBoard";
+import { FaceoffClock } from "./ShowMoments";
 
 const STEPS: { phase: Phase[]; label: string }[] = [
   { phase: ["lobby"], label: "Lobby" },
@@ -122,7 +123,10 @@ export function HostControls({
             </span>
           )}
         </p>
-        <p className="next-step-text">{guide.instruction}</p>
+        <p className="next-step-text">
+          {guide.instruction}{" "}
+          {game.phase === "faceoff" && <FaceoffClock endsAt={game.faceoff.clockEndsAt} />}
+        </p>
         {guide.actions.length > 0 && (
           <div className="next-step-actions">
             {guide.actions.map((a) => (
@@ -200,10 +204,23 @@ export function HostControls({
 
 type Send = (action: HostAction, done?: string) => Promise<boolean>;
 
-/** Lobby: let the host give the teams family names, like "The Smiths". */
+/** Lobby: let the host give the teams family names, like "The Smiths", and set the face-off clock. */
 function TeamNames({ state, send }: { state: RoomState; send: Send }) {
   return (
     <form className="team-names" onSubmit={(e) => e.preventDefault()}>
+      <label className="team-name-field timer-field">
+        Face-off answer clock
+        <select
+          value={state.game.faceoffSeconds}
+          onChange={(e) => send({ type: "setFaceoffTimer", seconds: Number(e.target.value) }, "Clock updated")}
+        >
+          {FACEOFF_SECONDS_CHOICES.map((s) => (
+            <option key={s} value={s}>
+              {s === 0 ? "Off" : `${s} seconds after buzzing`}
+            </option>
+          ))}
+        </select>
+      </label>
       {TEAM_IDS.map((team) => (
         <label key={team} className={`team-name-field team-${team}`}>
           Team name

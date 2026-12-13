@@ -208,7 +208,7 @@ export class RoomStore {
     const room = this.rooms.get(code)!;
     const facingOff = publicGame(room.game, room.players).faceoffPlayers[player.team];
     if (facingOff && facingOff !== player.name) return fail(`It's ${facingOff}'s turn to face off.`);
-    return this.updateGame(code, { type: "buzz", playerId, team: player.team });
+    return this.updateGame(code, { type: "buzz", playerId, team: player.team, at: this.now() });
   }
 
   /** The current question with all its answers. Only the host should see this. */
@@ -293,7 +293,8 @@ export function publicGame(game: GameState, players: PublicPlayer[]): PublicGame
       name: buzzer ? buzzer.name : "Someone",
       team: game.buzz.team,
     },
-    faceoff: { turn: game.faceoff.turn, winner: game.faceoff.winner },
+    faceoff: { turn: game.faceoff.turn, winner: game.faceoff.winner, clockEndsAt: game.faceoff.clockEndsAt },
+    faceoffSeconds: game.faceoffSeconds,
     faceoffPlayers: {
       A: inRound ? pick("A", game.round - 1) : null,
       B: inRound ? pick("B", game.round - 1) : null,

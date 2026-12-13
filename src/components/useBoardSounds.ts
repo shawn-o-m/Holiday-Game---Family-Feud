@@ -73,8 +73,13 @@ export function useBoardSounds(state: RoomState | null, soundOn: boolean, beat: 
     }
   }, [event, phase, hasBuzz, soundOn, beat]);
 
-  // Fast Round: a buzzer when the clock runs out.
-  const clockEndsAt = state?.game.fast?.stage === "answering" ? state.game.fast.clockEndsAt : null;
+  // A buzzer when a clock runs out: the face-off answer clock or the Fast Round clock.
+  const clockEndsAt =
+    state?.game.phase === "faceoff"
+      ? state.game.faceoff.clockEndsAt
+      : state?.game.fast?.stage === "answering"
+        ? state.game.fast.clockEndsAt
+        : null;
   useEffect(() => {
     if (!soundOn || clockEndsAt === null) return;
     const wait = clockEndsAt - Date.now();

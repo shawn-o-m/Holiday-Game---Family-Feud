@@ -32,13 +32,13 @@ describe("hostGuide", () => {
       room({
         phase: "faceoff",
         buzz: { playerId: "x", name: "Bob", team: "B" },
-        faceoff: { turn: "B", winner: null },
+        faceoff: { turn: "B", winner: null, clockEndsAt: null },
       }),
     );
     expect(buzzed.instruction).toMatch(/^Bob buzzed in first/);
     expect(buzzed.strikeActive).toBe(true);
 
-    const won = hostGuide(room({ phase: "faceoff", faceoff: { turn: null, winner: "B" } }));
+    const won = hostGuide(room({ phase: "faceoff", faceoff: { turn: null, winner: "B", clockEndsAt: null } }));
     expect(won.actions.map((a) => a.action)).toEqual([
       { type: "playOrPass", choice: "play" },
       { type: "playOrPass", choice: "pass" },

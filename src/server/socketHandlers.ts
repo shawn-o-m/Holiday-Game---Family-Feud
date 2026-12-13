@@ -58,6 +58,8 @@ export function parseHostAction(input: unknown): HostAction | null {
       return Number.isInteger(raw.index) ? { type: "reveal", index: raw.index as number } : null;
     case "giveControl":
       return isTeam(raw.team) ? { type: "giveControl", team: raw.team } : null;
+    case "setFaceoffTimer":
+      return Number.isInteger(raw.seconds) ? { type: "setFaceoffTimer", seconds: raw.seconds as number } : null;
     case "startFastRound":
       if (raw.team === undefined) return { type: "startFastRound" };
       return isTeam(raw.team) ? { type: "startFastRound", team: raw.team } : null;

@@ -4,6 +4,7 @@
 // Rendered only in the browser (see page.tsx), because it reads localStorage.
 import { useEffect, useState, type FormEvent } from "react";
 import { FastRoundBoard } from "@/components/FastRoundBoard";
+import { FaceoffClock } from "@/components/ShowMoments";
 import { Scoreboard } from "@/components/GameBoard";
 import { TeamColumns } from "@/components/TeamColumns";
 import { enableSound, playBuzzIn } from "@/lib/sound";
@@ -100,6 +101,20 @@ export function PlayScreen() {
     if (!result.ok) setError(result.error);
   };
 
+  // Buzz the phone when it becomes this player's turn (face-off, answering, or the Fast Round).
+  const me = state?.players.find((p) => p.id === playerId);
+  const g = state?.game;
+  const myTurn = Boolean(
+    g &&
+      me?.team &&
+      ((g.phase === "faceoff" && !g.buzz && g.faceoffPlayers[me.team] === me.name) ||
+        (g.phase === "play" && g.controllingTeam === me.team && g.upNext === me.name) ||
+        (g.phase === "fastRound" && g.fast?.stage === "ready" && g.fast.players[g.fast.turn] === me.name)),
+  );
+  useEffect(() => {
+    if (myTurn) navigator.vibrate?.([150, 80, 150]);
+  }, [myTurn]);
+
   const buzz = async () => {
     const result = await getSocket().emitWithAck("player:buzz");
     if (!result.ok) return;
@@ -150,6 +165,7 @@ export function PlayScreen() {
             >
               {iBuzzed ? "You're first!" : game.buzz ? "Too late!" : "BUZZ"}
             </button>
+            {iBuzzed && <FaceoffClock endsAt={game.faceoff.clockEndsAt} />}
           </>
         )}
         {game.phase === "faceoff" && me?.team && !iFaceOff && facingOff && (
