@@ -637,3 +637,36 @@ a.button {
     font-size: 0.8rem;
   }
 }
+
+/* ---------- Version and update banner ---------- */
+
+.version {
+  position: fixed;
+  left: 0.75rem;
+  bottom: 0.5rem;
+  font-size: 0.7rem;
+  color: var(--muted);
+  opacity: 0.6;
+  font-family: var(--font-geist-mono), monospace;
+}
+
+.update-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem;
+  background: var(--gold);
+  color: var(--bg);
+  font-weight: 700;
+}
+
+.update-banner .button {
+  background: var(--bg);
+  color: var(--gold);
+}

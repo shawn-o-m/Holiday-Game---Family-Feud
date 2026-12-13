@@ -192,3 +192,11 @@ describe("gameplay events", () => {
     expect(result).toEqual({ ok: false, error: "Teams are locked once the game starts." });
   });
 });
+
+describe("version", () => {
+  it("tells each screen which version the server is running", async () => {
+    const client = newClient();
+    const version = await new Promise<string>((resolve) => client.once("server:version", resolve));
+    expect(version).toBe("dev"); // RENDER_GIT_COMMIT isn't set in tests
+  });
+});

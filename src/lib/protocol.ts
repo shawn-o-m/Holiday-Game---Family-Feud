@@ -81,6 +81,8 @@ export interface ClientToServerEvents {
 
 export interface ServerToClientEvents {
   "room:state": (state: RoomState) => void;
+  /** Sent on connect, so pages can tell if they're older than the server. */
+  "server:version": (version: string) => void;
   /** Only sent to the host: the current question with every answer. */
   "host:question": (question: Question | null) => void;
   /** The room no longer exists (for example, it expired). */
