@@ -5,6 +5,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Scoreboard } from "@/components/GameBoard";
 import { TeamColumns } from "@/components/TeamColumns";
+import { enableSound, playBuzzIn } from "@/lib/sound";
 import { statusLine } from "@/lib/status";
 import type { RoomState, TeamId } from "@/lib/protocol";
 import { TEAM_IDS } from "@/lib/protocol";
@@ -100,7 +101,10 @@ export function PlayScreen() {
 
   const buzz = async () => {
     const result = await getSocket().emitWithAck("player:buzz");
-    if (result.ok) navigator.vibrate?.(200); // a little buzz on phones that support it
+    if (!result.ok) return;
+    navigator.vibrate?.(200); // a little buzz on phones that support it
+    enableSound(); // allowed here because the player just tapped
+    playBuzzIn();
   };
 
   if (playerId && state && state.game.phase !== "lobby") {
