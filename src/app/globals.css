@@ -254,6 +254,7 @@ a.button {
 .board {
   max-width: 90rem;
   justify-content: center;
+  padding-block: min(2rem, 3vh);
 }
 
 .join-panel {
@@ -422,6 +423,7 @@ a.button {
   display: grid;
   grid-auto-flow: column;
   grid-template-columns: 1fr 1fr;
+  grid-template-rows: repeat(4, 1fr);
   gap: 0.75rem;
   perspective: 1000px;
 }
@@ -912,4 +914,151 @@ a.button {
   font-weight: 800;
   font-size: 1.2rem;
   animation: toast-in 0.3s ease-out;
+}
+
+/* ---------- TV board: game-show set ---------- */
+
+.board .game-board {
+  max-width: 90rem;
+  gap: min(1.25rem, 1.8vh);
+}
+
+.board .scoreboard {
+  gap: 2rem;
+}
+
+.board .score {
+  padding: 1rem 1.5rem;
+}
+
+.board .score-name {
+  font-size: clamp(1.25rem, 2.2vw, 2rem);
+}
+
+/* Sizes use the smaller of width and height so the whole board fits a 16:9 TV. */
+.board .score-value,
+.board .bank-value {
+  font-size: clamp(2.5rem, min(6vw, 8vh), 5.5rem);
+  line-height: 1.05;
+}
+
+.board .bank {
+  padding: 0.75rem 2.5rem;
+  box-shadow: 0 0 40px rgba(245, 197, 66, 0.35);
+}
+
+.board .bank-label {
+  font-size: clamp(0.9rem, 1.3vw, 1.2rem);
+}
+
+.board .round-label {
+  font-size: clamp(1rem, 1.5vw, 1.4rem);
+}
+
+.board .answers {
+  padding: 1rem;
+  border-radius: 1.25rem;
+  border: 4px solid var(--gold);
+  background: rgba(4, 14, 30, 0.75);
+  box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.6), 0 0 40px rgba(245, 197, 66, 0.2);
+}
+
+.board .prompt {
+  font-size: clamp(1.5rem, min(3.5vw, 5vh), 3rem);
+}
+
+.board .answer {
+  min-height: clamp(3.5rem, 8vh, 7rem);
+  font-size: clamp(1.25rem, min(3vw, 4.5vh), 2.75rem);
+}
+
+.answer.blank {
+  background: rgba(18, 55, 102, 0.35);
+  border: 2px solid rgba(45, 107, 192, 0.35);
+}
+
+.board .answer-number {
+  width: clamp(3rem, 5vw, 4.5rem);
+  height: clamp(3rem, 5vw, 4.5rem);
+  font-size: clamp(1.5rem, 3vw, 2.5rem);
+  border: 3px solid var(--gold);
+}
+
+.answer-rank {
+  margin-right: 0.75rem;
+  opacity: 0.55;
+}
+
+.answer-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board .answer-points {
+  min-width: 4.5rem;
+}
+
+.board .strikes {
+  font-size: clamp(2rem, min(5vw, 6vh), 4rem);
+}
+
+.board .status-banner {
+  font-size: clamp(1.2rem, min(2.5vw, 3.5vh), 2.25rem);
+}
+
+/* "Survey says…": the hidden slot pulses while the TV builds suspense. */
+.answer.hidden.suspense {
+  animation: suspense 0.4s ease-in-out infinite alternate;
+}
+
+@keyframes suspense {
+  to {
+    border-color: var(--gold);
+    box-shadow: 0 0 30px rgba(245, 197, 66, 0.7);
+  }
+}
+
+.survey-says {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 30;
+  padding: 1.25rem 3rem;
+  border-radius: 999px;
+  background: var(--gold);
+  color: var(--bg);
+  font-size: clamp(2rem, 6vw, 5rem);
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  box-shadow: 0 10px 50px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+  animation: survey-says 1.2s ease-out forwards;
+}
+
+@keyframes survey-says {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.6);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .answer.hidden.suspense,
+  .survey-says {
+    animation: none;
+  }
 }

@@ -4,6 +4,7 @@
 // music while waiting in the lobby. Used by the TV board.
 import { useEffect, useRef } from "react";
 import type { RoomState } from "@/lib/protocol";
+import { BEAT_MS, type Beat } from "@/lib/revealBeat";
 import {
   playBuzzIn,
   playDing,
@@ -15,8 +16,9 @@ import {
   stopTheme,
 } from "@/lib/sound";
 
-export function useBoardSounds(state: RoomState | null, soundOn: boolean) {
+export function useBoardSounds(state: RoomState | null, soundOn: boolean, beat: Beat | null = null) {
   const lastSeq = useRef<number | null>(null);
+  const delayed = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const event = state?.game.lastEvent;
   const phase = state?.game.phase;
   const hasBuzz = Boolean(state?.game.buzz);
@@ -26,8 +28,21 @@ export function useBoardSounds(state: RoomState | null, soundOn: boolean) {
     if (!event) return;
     const isNew = lastSeq.current !== null && event.seq !== lastSeq.current;
     lastSeq.current = event.seq;
+    // A newer event (e.g. Undo) cancels a sound still waiting on its beat.
+    if (isNew) clearTimeout(delayed.current);
     // Skip the event that was already on screen when the board loaded.
     if (!isNew || !soundOn) return;
+    // During a "survey says…" beat, the sound waits for the reveal.
+    if (beat?.seq === event.seq) {
+      const { kind } = beat;
+      const won = event.type === "award";
+      delayed.current = setTimeout(() => {
+        if (kind === "strike") return playStrike();
+        playDing();
+        if (won) delayed.current = setTimeout(playFanfare, 500);
+      }, BEAT_MS);
+      return;
+    }
     switch (event.type) {
       case "reveal":
         return playDing();
@@ -44,7 +59,7 @@ export function useBoardSounds(state: RoomState | null, soundOn: boolean) {
         if (phase === "faceoff") playRoundStart();
         return;
     }
-  }, [event, phase, hasBuzz, soundOn]);
+  }, [event, phase, hasBuzz, soundOn, beat]);
 
   // Theme music: plays in the lobby, stops once the game starts.
   useEffect(() => {
@@ -53,5 +68,11 @@ export function useBoardSounds(state: RoomState | null, soundOn: boolean) {
   }, [soundOn, phase]);
 
   // Stop the music if the board is closed.
-  useEffect(() => stopTheme, []);
+  useEffect(
+    () => () => {
+      stopTheme();
+      clearTimeout(delayed.current);
+    },
+    [],
+  );
 }
