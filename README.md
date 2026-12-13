@@ -1,4 +1,4 @@
-# Holiday Survey Game (working title)
+# Holiday Face-Off
 
 A party game for family holidays, inspired by classic TV survey games: two
 families face off to guess the most popular answers to survey questions.
