@@ -1,0 +1,59 @@
+"use client";
+
+// The TV screen: big room code, a QR code to join, and the team lineups.
+import { useEffect, useState } from "react";
+import { QRCodeSVG } from "qrcode.react";
+import { TeamColumns } from "@/components/TeamColumns";
+import type { RoomState } from "@/lib/protocol";
+import { getSocket } from "@/lib/socket";
+
+export function BoardScreen({ code }: { code: string }) {
+  const [state, setState] = useState<RoomState | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  // The site address, for the QR code. Empty during server rendering; that's
+  // fine because the QR only shows once the room state arrives in the browser.
+  const [origin] = useState(() => (typeof window === "undefined" ? "" : window.location.origin));
+
+  useEffect(() => {
+    const socket = getSocket();
+    const onConnect = async () => {
+      const result = await socket.emitWithAck("board:watch", { code });
+      setError(result.ok ? null : result.error);
+    };
+    const onClosed = () => setError("This room has closed. Start a new one from the host screen.");
+    socket.on("connect", onConnect);
+    socket.on("room:state", setState);
+    socket.on("room:closed", onClosed);
+    if (socket.connected) onConnect();
+    return () => {
+      socket.off("connect", onConnect);
+      socket.off("room:state", setState);
+      socket.off("room:closed", onClosed);
+    };
+  }, [code]);
+
+  if (error) return <main className="screen board"><p className="error">{error}</p></main>;
+  if (!state) return <main className="screen board"><p className="hint">Loading board…</p></main>;
+
+  const joinUrl = `${origin}/play?code=${state.code}`;
+  const host = origin.replace(/^https?:\/\//, "");
+
+  return (
+    <main className="screen board">
+      <h1 className="title">Holiday Face-Off</h1>
+      <div className="join-panel">
+        {origin && <QRCodeSVG value={joinUrl} size={180} marginSize={2} className="qr" />}
+        <div>
+          <p className="join-instructions">
+            Scan to join, or go to <strong>{host}/play</strong>
+          </p>
+          <p className="room-code-label">
+            Room code <span className="room-code huge">{state.code}</span>
+          </p>
+        </div>
+      </div>
+      <TeamColumns state={state} size="large" />
+      {!state.hostConnected && <p className="hint">Waiting for the host to reconnect…</p>}
+    </main>
+  );
+}

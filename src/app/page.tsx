@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ConnectionStatus } from "@/components/ConnectionStatus";
 
 export default function Home() {
@@ -7,14 +8,13 @@ export default function Home() {
       <p className="tagline">Two families. One survey. Who knows the crowd best?</p>
 
       <div className="actions">
-        <button className="button" disabled>
+        <Link className="button" href="/host">
           Host a game
-        </button>
-        <button className="button button-secondary" disabled>
+        </Link>
+        <Link className="button button-secondary" href="/play">
           Join a game
-        </button>
+        </Link>
       </div>
-      <p className="hint">Hosting and joining arrive in Milestone 4.</p>
 
       <ConnectionStatus />
     </main>
