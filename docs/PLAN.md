@@ -109,7 +109,7 @@ This stops two phones from disagreeing, and it stops cheating.
 | Real time | **Socket.IO** (WebSockets) | Handles rooms, reconnects and flaky phone Wi-Fi for us. |
 | Game logic | Plain TypeScript module with **unit tests** (Vitest) | The rules are the heart of the game; keeping them separate makes them easy to test. |
 | Questions | JSON files in the repo to start | Easy to edit and review in PRs. A database can come later. |
-| Hosting | **Render** or **Fly.io** (to decide) | They can run a long-lived server, which WebSockets need. (Vercel, the usual Next.js host, doesn't keep WebSocket connections open on its own.) |
+| Hosting | **Render** (free web service) | They can run a long-lived server, which WebSockets need. (Vercel, the usual Next.js host, doesn't keep WebSocket connections open on its own.) |
 | Checks (CI) | **GitHub Actions** | Runs lint, type checks and tests on every PR, for free. |
 
 ## 5. Milestones
@@ -173,7 +173,7 @@ smaller game that works beats a bigger one that breaks at the party.
 | Decision | Options | Status |
 |---|---|---|
 | Game name | **Holiday Face-Off** | **Decided** (Dec 13) |
-| Hosting | Render (simplest) or Fly.io (more control) | **Open**, decide in Milestone 3 |
+| Hosting | **Render**: deploys straight from GitHub, keeps WebSockets open, free | **Decided** (Dec 13) |
 | Stack | TypeScript + Next.js + Socket.IO as above | **Decided** (Dec 13) |
 | Win target | 300 points | Default, change any time |
 
