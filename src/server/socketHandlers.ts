@@ -10,6 +10,7 @@ import type {
 } from "../lib/protocol";
 import { TEAM_IDS } from "../lib/protocol";
 import { RoomStore } from "../lib/rooms";
+import { serverVersion } from "../lib/version";
 
 /** What the server remembers about each connected screen. */
 interface SocketData {
@@ -71,6 +72,8 @@ export function registerSocketHandlers(io: GameServer, store: RoomStore = new Ro
   };
 
   io.on("connection", (socket: GameSocket) => {
+    socket.emit("server:version", serverVersion());
+
     socket.on("host:create", (reply) => {
       const { code, hostToken } = store.createRoom();
       enterRoom(socket, code, { code, role: "host" });
