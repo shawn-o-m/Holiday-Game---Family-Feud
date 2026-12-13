@@ -42,6 +42,8 @@ export interface GameState {
   /** Set when a round ends: who got the points, and how many. */
   roundResult: { team: TeamId; points: number; stolen: boolean } | null;
   winningScore: number;
+  /** Face-off answer clock in seconds (0 = off). The host sets it in the lobby. */
+  faceoffSeconds: number;
   /** The bonus game after the main game, once it starts. */
   fast: FastRound | null;
   /** Counts up on every change, with what happened, so screens can animate it. */
@@ -55,7 +57,13 @@ export interface FaceoffState {
   answers: Partial<Record<TeamId, number | "miss">>;
   /** Set once the face-off is decided. That team chooses to play or pass. */
   winner: TeamId | null;
+  /** When the buzzer's answer time runs out (server time, ms), or null with no clock. */
+  clockEndsAt: number | null;
 }
+
+/** Seconds a player has to answer after buzzing in. 0 turns the clock off. */
+export const DEFAULT_FACEOFF_SECONDS = 5;
+export const FACEOFF_SECONDS_CHOICES = [0, 3, 5, 10] as const;
 
 export type GameEventType =
   | "start"
@@ -73,7 +81,8 @@ export type GameEventType =
 
 export type GameAction =
   | { type: "startGame" }
-  | { type: "buzz"; playerId: string; team: TeamId }
+  | { type: "buzz"; playerId: string; team: TeamId; at?: number }
+  | { type: "setFaceoffTimer"; seconds: number }
   | { type: "clearBuzz" }
   | { type: "reveal"; index: number }
   | { type: "strike" }
@@ -86,7 +95,7 @@ export type GameAction =
   | { type: "startFastRound"; team?: TeamId }
   | FastAction;
 
-const emptyFaceoff = (): FaceoffState => ({ turn: null, answers: {}, winner: null });
+const emptyFaceoff = (): FaceoffState => ({ turn: null, answers: {}, winner: null, clockEndsAt: null });
 
 /**
  * Works out the face-off after a team answers. The classic rules:
@@ -94,7 +103,8 @@ const emptyFaceoff = (): FaceoffState => ({ turn: null, answers: {}, winner: nul
  * better (higher-ranked) answer wins. If both miss, the next pair steps up.
  */
 export function decideFaceoff(f: FaceoffState): FaceoffState {
-  const next: FaceoffState = { ...f, answers: { ...f.answers } };
+  // Any answer stops the clock.
+  const next: FaceoffState = { ...f, answers: { ...f.answers }, clockEndsAt: null };
   const team = f.turn;
   if (!team) return next;
   const mine = f.answers[team];
@@ -160,6 +170,7 @@ export function createGame(
     turns: { A: 0, B: 0 },
     roundResult: null,
     winningScore: options.winningScore ?? DEFAULT_WINNING_SCORE,
+    faceoffSeconds: DEFAULT_FACEOFF_SECONDS,
     fast: null,
     lastEvent: { seq: 0, type: "start" },
   };
@@ -233,7 +244,16 @@ export function applyAction(
       if (s.faceoff.winner) return fail("The face-off is already decided.");
       s.buzz = { playerId: action.playerId, team: action.team };
       s.faceoff = { ...emptyFaceoff(), turn: action.team };
+      if (s.faceoffSeconds > 0 && action.at !== undefined) s.faceoff.clockEndsAt = action.at + s.faceoffSeconds * 1000;
       event("buzz");
+      return done();
+    }
+
+    case "setFaceoffTimer": {
+      if (s.phase !== "lobby") return fail("Set the face-off clock before the game starts.");
+      if (!(FACEOFF_SECONDS_CHOICES as readonly number[]).includes(action.seconds)) return fail("Pick 0, 3, 5 or 10 seconds.");
+      s.faceoffSeconds = action.seconds;
+      event("score");
       return done();
     }
 
@@ -377,6 +397,7 @@ export function applyAction(
 
     case "newGame": {
       const fresh = createGame({ questions, winningScore: s.winningScore });
+      fresh.faceoffSeconds = s.faceoffSeconds;
       // Keep playing through the unused questions first, so repeats come last.
       const played = questions.map((q) => q.id).filter((id) => !s.upcoming.includes(id));
       fresh.upcoming = [...s.upcoming, ...shuffle(played)];

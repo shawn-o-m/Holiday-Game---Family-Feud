@@ -860,7 +860,8 @@ a.button {
 }
 
 .score-amount input,
-.team-name-field input {
+.team-name-field input,
+.team-name-field select {
   padding: 0.6rem 0.75rem;
   border-radius: 0.5rem;
   border: 1px solid rgba(169, 184, 204, 0.4);
@@ -919,7 +920,7 @@ a.button {
   color: var(--bg);
   font-weight: 800;
   font-size: 1.2rem;
-  animation: toast-in 0.3s ease-out;
+  animation: pop-in 0.3s ease-out;
 }
 
 /* ---------- TV board: game-show set ---------- */
@@ -1240,4 +1241,210 @@ a.button {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
   gap: 0.5rem;
+}
+
+/* ---------- Show moments: spotlight, round cards, confetti, winner ---------- */
+
+.board-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem 2rem;
+}
+
+.spotlight {
+  padding: 0.4rem 1.5rem;
+  border-radius: 999px;
+  border: 3px solid var(--team-color, var(--gold));
+  background: color-mix(in srgb, var(--team-color, var(--gold)) 20%, transparent);
+  font-size: clamp(1.2rem, min(2.5vw, 4vh), 2.25rem);
+  font-weight: 800;
+  animation: pop-in 0.3s ease-out;
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+.spotlight.versus {
+  border-color: var(--gold);
+  background: rgba(245, 197, 66, 0.12);
+}
+
+.spotlight.versus span {
+  color: var(--team-color);
+}
+
+.round-card {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  background: radial-gradient(circle at center, var(--bg-accent), var(--bg) 75%);
+  pointer-events: none;
+  animation: round-card 2.2s ease-in-out forwards;
+}
+
+.round-card.intro {
+  animation-duration: 3.2s;
+}
+
+.round-card-title {
+  font-size: clamp(3rem, 10vw, 8rem);
+  font-weight: 900;
+  color: var(--gold);
+  text-shadow: 0 6px 40px rgba(245, 197, 66, 0.5);
+  animation: title-zoom 1s ease-out;
+}
+
+.round-card-round {
+  font-size: clamp(2.5rem, 7vw, 6rem);
+  font-weight: 900;
+}
+
+.round-card-bonus {
+  padding: 0.5rem 2rem;
+  border-radius: 999px;
+  background: var(--red);
+  font-size: clamp(1.5rem, 4vw, 3rem);
+  font-weight: 800;
+}
+
+@keyframes round-card {
+  0%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@keyframes title-zoom {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+
+.confetti {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.confetti span {
+  position: absolute;
+  top: -5vh;
+  width: 0.7rem;
+  height: 1.2rem;
+  border-radius: 2px;
+  opacity: 0;
+  animation-name: confetti-fall;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@keyframes confetti-fall {
+  0% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  100% {
+    opacity: 0.9;
+    translate: 4vw 110vh;
+    rotate: 720deg;
+  }
+}
+
+.winner-screen {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2rem;
+}
+
+.winner-name {
+  font-size: clamp(3rem, 8vw, 7rem);
+  color: var(--team-color, var(--gold));
+  text-shadow: 0 6px 40px rgba(0, 0, 0, 0.5);
+  animation: title-zoom 0.8s ease-out;
+}
+
+.winner-scores {
+  display: flex;
+  gap: 2rem;
+}
+
+.winner-score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 1rem 2.5rem;
+  border-radius: 1rem;
+  border: 3px solid transparent;
+  background: rgba(255, 255, 255, 0.06);
+  font-size: clamp(1.2rem, 2.5vw, 2rem);
+  font-weight: 700;
+  color: var(--team-color);
+}
+
+.winner-score strong {
+  color: var(--text);
+  font-size: clamp(3rem, 7vw, 6rem);
+}
+
+.winner-score.top {
+  border-color: var(--gold);
+  box-shadow: 0 0 40px rgba(245, 197, 66, 0.4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .confetti {
+    display: none;
+  }
+  .round-card,
+  .round-card-title,
+  .winner-name,
+  .spotlight {
+    animation-duration: 0.01s;
+  }
+}
+
+.timer-field {
+  grid-column: 1 / -1;
+}
+
+.faceoff-clock {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.2em;
+  height: 2.2em;
+  padding: 0 0.3em;
+  margin-left: 0.4em;
+  border-radius: 999px;
+  border: 3px solid var(--gold);
+  color: var(--gold);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
+}
+
+.faceoff-clock.urgent {
+  border-color: var(--red);
+  color: var(--red);
+  animation: suspense 0.4s ease-in-out infinite alternate;
 }

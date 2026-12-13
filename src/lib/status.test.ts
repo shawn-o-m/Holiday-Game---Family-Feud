@@ -22,17 +22,17 @@ describe("statusLine", () => {
         room({
           phase: "faceoff",
           buzz: { playerId: "1", name: "Bob", team: "B" },
-          faceoff: { turn: "B", winner: null },
+          faceoff: { turn: "B", winner: null, clockEndsAt: null },
         }),
       ),
     ).toBe("Bob buzzed in first!");
     expect(
-      statusLine(room({ phase: "faceoff", faceoffPlayers: { A: "Ann", B: "Bob" }, faceoff: { turn: "A", winner: null } })),
+      statusLine(room({ phase: "faceoff", faceoffPlayers: { A: "Ann", B: "Bob" }, faceoff: { turn: "A", winner: null, clockEndsAt: null } })),
     ).toBe("Ann, your answer for Team Tinsel?");
     expect(statusLine(room({ phase: "faceoff", faceoffPlayers: { A: "Ann", B: "Bob" } }))).toBe(
       "Face-off: Ann vs Bob! Buzz in first.",
     );
-    expect(statusLine(room({ phase: "faceoff", faceoff: { turn: null, winner: "B" } }))).toBe(
+    expect(statusLine(room({ phase: "faceoff", faceoff: { turn: null, winner: "B", clockEndsAt: null } }))).toBe(
       "Team Snowflake won the face-off! Play or pass?",
     );
     expect(statusLine(room({ phase: "play", controllingTeam: "A" }))).toBe("Team Tinsel is playing.");

@@ -35,7 +35,9 @@ export interface PublicGameState {
   controllingTeam: TeamId | null;
   buzz: { playerId: string; name: string; team: TeamId } | null;
   /** Face-off progress: whose turn it is and who won (null until decided). */
-  faceoff: { turn: TeamId | null; winner: TeamId | null };
+  faceoff: { turn: TeamId | null; winner: TeamId | null; clockEndsAt: number | null };
+  /** Seconds to answer after buzzing in (0 = no clock). */
+  faceoffSeconds: number;
   /** Who steps up for each team in this round's face-off (players take turns). */
   faceoffPlayers: Record<TeamId, string | null>;
   /** During play: the player whose turn it is to answer. */

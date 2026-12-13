@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { FastRoundBoard } from "@/components/FastRoundBoard";
 import { GameBoard } from "@/components/GameBoard";
+import { BEAT_MS } from "@/lib/revealBeat";
+import { Confetti, RoundCard, WinnerScreen } from "@/components/ShowMoments";
 import { SoundButton, useSoundEnabled } from "@/components/SoundButton";
 import { useBoardSounds } from "@/components/useBoardSounds";
 import { useRevealBeat } from "@/components/useRevealBeat";
@@ -17,6 +19,10 @@ export function BoardScreen({ code }: { code: string }) {
   const [error, setError] = useState<string | null>(null);
   const soundOn = useSoundEnabled();
   const beat = useRevealBeat(state?.game ?? null);
+  // The event that was on screen when the board opened: big moments only
+  // play for events after it (not when someone reloads the TV mid-game).
+  const [firstSeq, setFirstSeq] = useState<number | null>(null);
+  if (firstSeq === null && state) setFirstSeq(state.game.lastEvent.seq);
   useBoardSounds(state, soundOn, beat);
   // The site address, for the QR code. Empty during server rendering; that's
   // fine because the QR only shows once the room state arrives in the browser.
@@ -47,10 +53,24 @@ export function BoardScreen({ code }: { code: string }) {
   const host = origin.replace(/^https?:\/\//, "");
 
   if (state.game.phase !== "lobby") {
+    const { game } = state;
+    const fresh = firstSeq !== null && game.lastEvent.seq !== firstSeq;
+    const event = fresh ? game.lastEvent.type : null;
+    const celebrate = event === "award" || event === "end" || event === "fastWin";
     return (
       <main className="screen board">
         <SoundButton />
-        {state.game.phase === "fastRound" ? <FastRoundBoard state={state} /> : <GameBoard state={state} beat={beat} />}
+        {game.phase === "fastRound" ? (
+          <FastRoundBoard state={state} />
+        ) : game.phase === "gameOver" ? (
+          <WinnerScreen state={state} />
+        ) : (
+          <GameBoard state={state} beat={beat} />
+        )}
+        {event === "start" && game.phase === "faceoff" && <RoundCard state={state} />}
+        {celebrate && (
+          <Confetti key={game.lastEvent.seq} delay={beat?.seq === game.lastEvent.seq ? BEAT_MS / 1000 : 0} />
+        )}
         <p className="corner-code">
           Join: {host}/play · <strong>{state.code}</strong>
         </p>

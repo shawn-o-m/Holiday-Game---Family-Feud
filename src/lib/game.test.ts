@@ -218,6 +218,17 @@ describe("rounds and winning", () => {
 describe("guided face-off", () => {
   const buzz = (team: "A" | "B"): GameAction => ({ type: "buzz", playerId: `p-${team}`, team });
 
+  it("starts the answer clock on a buzz and stops it on an answer", () => {
+    let s = play(newGame(), { type: "setFaceoffTimer", seconds: 3 }, start, { type: "buzz", playerId: "p-A", team: "A", at: 1000 });
+    expect(s.faceoff.clockEndsAt).toBe(4000);
+    s = play(s, { type: "strike" });
+    expect(s.faceoff).toMatchObject({ turn: "B", clockEndsAt: null });
+    expect(refused(s, { type: "setFaceoffTimer", seconds: 0 })).toMatch(/before the game starts/);
+    expect(refused(newGame(), { type: "setFaceoffTimer", seconds: 7 })).toMatch(/Pick/);
+    const noClock = play(newGame(), { type: "setFaceoffTimer", seconds: 0 }, start, { type: "buzz", playerId: "p-A", team: "A", at: 1000 });
+    expect(noClock.faceoff.clockEndsAt).toBeNull();
+  });
+
   it("gives the face-off to a team that finds the #1 answer", () => {
     const s = play(newGame(), start, buzz("B"), reveal(0));
     expect(s.faceoff.winner).toBe("B");
@@ -242,7 +253,7 @@ describe("guided face-off", () => {
 
   it("resets the buzzers when both teams miss", () => {
     const s = play(newGame(), start, buzz("A"), strike, strike);
-    expect(s.faceoff).toEqual({ turn: null, answers: {}, winner: null });
+    expect(s.faceoff).toEqual({ turn: null, answers: {}, winner: null, clockEndsAt: null });
     expect(s.buzz).toBeNull();
     expect(play(s, buzz("B")).faceoff.turn).toBe("B");
   });
