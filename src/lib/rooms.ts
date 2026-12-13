@@ -202,6 +202,9 @@ export class RoomStore {
     const player = this.rooms.get(code)?.players.find((p) => p.id === playerId);
     if (!player) return fail("You're not in this room.");
     if (!player.team) return fail("Pick a team first.");
+    const room = this.rooms.get(code)!;
+    const facingOff = publicGame(room.game, room.players).faceoffPlayers[player.team];
+    if (facingOff && facingOff !== player.name) return fail(`It's ${facingOff}'s turn to face off.`);
     return this.updateGame(code, { type: "buzz", playerId, team: player.team });
   }
 

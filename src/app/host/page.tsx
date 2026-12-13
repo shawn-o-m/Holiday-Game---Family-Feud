@@ -1,7 +1,7 @@
 "use client";
 
 // The host's screen: creates a room and shows who has joined.
-// Gameplay controls (reveal, strike...) arrive in Milestone 5.
+// During a game it shows the host controls (see HostControls).
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { HostControls } from "@/components/HostControls";

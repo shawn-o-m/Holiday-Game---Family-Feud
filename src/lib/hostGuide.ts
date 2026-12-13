@@ -1,0 +1,127 @@
+// Tells the host what to do next, in plain words, for every moment of the
+// game. The host screen shows this as its big "next step" panel.
+import { otherTeam } from "./game";
+import type { HostAction, RoomState, TeamId } from "./protocol";
+
+export interface GuideAction {
+  label: string;
+  action: HostAction;
+  /** The main thing to do now (bigger button, and the Enter key). */
+  primary?: boolean;
+  team?: TeamId;
+}
+
+export interface HostGuide {
+  /** Short heading, e.g. "Face-off". */
+  step: string;
+  /** One or two sentences: what to say or tap now. */
+  instruction: string;
+  actions: GuideAction[];
+  /** Can answers be tapped right now? */
+  answersActive: boolean;
+  /** Can the strike button be used right now? */
+  strikeActive: boolean;
+}
+
+export function hostGuide(state: RoomState): HostGuide {
+  const { game, teams, players } = state;
+  const name = (team: TeamId) => teams[team].name;
+  const base = { actions: [] as GuideAction[], answersActive: false, strikeActive: false };
+
+  switch (game.phase) {
+    case "lobby": {
+      const countA = players.filter((p) => p.team === "A").length;
+      const countB = players.filter((p) => p.team === "B").length;
+      const ready = countA > 0 && countB > 0;
+      return {
+        ...base,
+        step: "Get ready",
+        instruction: ready
+          ? `${name("A")} has ${countA} and ${name("B")} has ${countB}. Start when everyone's in!`
+          : "Waiting for players. Each team needs at least one person.",
+        actions: [{ label: "Start the game", action: { type: "startGame" }, primary: ready }],
+      };
+    }
+
+    case "faceoff": {
+      const { turn, winner } = game.faceoff;
+      const { A, B } = game.faceoffPlayers;
+      if (winner) {
+        return {
+          ...base,
+          step: "Face-off won",
+          instruction: `${name(winner)} won the face-off! Ask them: play this question, or pass it to ${name(otherTeam(winner))}?`,
+          actions: [
+            { label: `${name(winner)} plays`, action: { type: "playOrPass", choice: "play" }, primary: true, team: winner },
+            { label: `Pass to ${name(otherTeam(winner))}`, action: { type: "playOrPass", choice: "pass" }, team: otherTeam(winner) },
+          ],
+          answersActive: false,
+        };
+      }
+      if (turn) {
+        const who = game.buzz && turn === game.buzz.team ? game.buzz.name : (game.faceoffPlayers[turn] ?? name(turn));
+        const first = game.buzz && turn === game.buzz.team;
+        return {
+          ...base,
+          step: "Face-off",
+          instruction: `${first ? `${who} buzzed in first.` : `Now ${who} (${name(turn)}) answers.`} Tap their answer below, or Strike if it's not on the board.`,
+          answersActive: true,
+          strikeActive: true,
+        };
+      }
+      return {
+        ...base,
+        step: "Face-off",
+        instruction: `${A && B ? `${A} vs ${B}: ` : ""}read the question out loud. The first to buzz on their phone answers.`,
+        answersActive: true, // the host can still reveal if players shout instead of buzzing
+      };
+    }
+
+    case "play":
+      return {
+        ...base,
+        step: "Play",
+        instruction: `${name(game.controllingTeam!)} is playing (${game.strikes} of 3 strikes).${game.upNext ? ` ${game.upNext} answers next.` : ""} Tap their answer, or Strike.`,
+        answersActive: true,
+        strikeActive: true,
+      };
+
+    case "steal": {
+      const thieves = name(otherTeam(game.controllingTeam!));
+      return {
+        ...base,
+        step: "Steal",
+        instruction: `${thieves} can steal! They huddle and give ONE answer. Tap it if it's on the board, or Strike if it's not.`,
+        answersActive: true,
+        strikeActive: true,
+      };
+    }
+
+    case "roundOver": {
+      const r = game.roundResult;
+      return {
+        ...base,
+        step: "Round over",
+        instruction: `${r ? `${name(r.team)} ${r.stolen ? "stole" : "won"} ${r.points} points. ` : ""}Tap any hidden answers to show them (no points), then continue.`,
+        actions: [
+          {
+            label: game.decided ? "Finish the game" : "Next round",
+            action: { type: "nextRound" },
+            primary: true,
+          },
+        ],
+        answersActive: true,
+      };
+    }
+
+    case "gameOver": {
+      const { A, B } = game.scores;
+      return {
+        ...base,
+        step: "Game over",
+        instruction: A === B ? "It's a tie!" : `${name(A > B ? "A" : "B")} wins the game, ${Math.max(A, B)} to ${Math.min(A, B)}!`,
+        actions: [{ label: "New game, same teams", action: { type: "newGame" }, primary: true }],
+      };
+    }
+  }
+}
