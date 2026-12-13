@@ -2,7 +2,23 @@
 // The Socket.IO layer (src/server/socketHandlers.ts) calls into this.
 import { randomUUID } from "node:crypto";
 import { generateRoomCode, normalizeRoomCode } from "./roomCode";
-import type { PublicPlayer, Result, RoomState, TeamId } from "./protocol";
+import {
+  applyAction,
+  createGame,
+  isGameDecided,
+  roundMultiplier,
+  type GameAction,
+  type GameState,
+} from "./game";
+import type {
+  HostAction,
+  PublicGameState,
+  PublicPlayer,
+  Result,
+  RoomState,
+  TeamId,
+} from "./protocol";
+import { QUESTION_BANK, type Question } from "./questions";
 
 export const MAX_PLAYERS = 16;
 export const MAX_NAME_LENGTH = 16;
@@ -18,6 +34,7 @@ interface Room {
   hostConnected: boolean;
   teams: Record<TeamId, { name: string }>;
   players: Player[];
+  game: GameState;
   lastActivity: number;
 }
 
@@ -38,6 +55,7 @@ export class RoomStore {
     private now: () => number = Date.now,
     private makeCode: () => string = generateRoomCode,
     private makeToken: () => string = randomUUID,
+    private questions: Question[] = QUESTION_BANK,
   ) {}
 
   get size(): number {
@@ -57,6 +75,7 @@ export class RoomStore {
       hostConnected: true,
       teams: { A: { name: "Team Tinsel" }, B: { name: "Team Snowflake" } },
       players: [],
+      game: createGame({ questions: this.questions }),
       lastActivity: this.now(),
     };
     this.rooms.set(code, room);
@@ -127,6 +146,7 @@ export class RoomStore {
     const room = this.rooms.get(code);
     const player = room?.players.find((p) => p.id === playerId);
     if (!room || !player) return fail("You're not in this room.");
+    if (room.game.phase !== "lobby") return fail("Teams are locked once the game starts.");
     player.team = team;
     this.touch(room);
     return ok(null);
@@ -140,6 +160,34 @@ export class RoomStore {
     this.touch(room);
   }
 
+  /** A host action (reveal, strike...). The rules engine decides if it's allowed. */
+  hostAction(code: string, action: HostAction): Result<null> {
+    return this.updateGame(code, action);
+  }
+
+  /** A player buzzes in. Their team comes from the room, not from the phone. */
+  buzz(code: string, playerId: string): Result<null> {
+    const player = this.rooms.get(code)?.players.find((p) => p.id === playerId);
+    if (!player) return fail("You're not in this room.");
+    if (!player.team) return fail("Pick a team first.");
+    return this.updateGame(code, { type: "buzz", playerId, team: player.team });
+  }
+
+  /** The current question with all its answers. Only the host should see this. */
+  getHostQuestion(code: string): Question | null {
+    return this.rooms.get(code)?.game.question ?? null;
+  }
+
+  private updateGame(code: string, action: GameAction): Result<null> {
+    const room = this.rooms.get(code);
+    if (!room) return fail("That room doesn't exist anymore.");
+    const result = applyAction(room.game, action, this.questions);
+    if (!result.ok) return result;
+    room.game = result.data;
+    this.touch(room);
+    return ok(null);
+  }
+
   /** The room as screens see it: no tokens. */
   getState(code: string): RoomState | undefined {
     const room = this.rooms.get(code);
@@ -149,6 +197,7 @@ export class RoomStore {
       teams: structuredClone(room.teams),
       hostConnected: room.hostConnected,
       players: room.players.map(({ id, name, team, connected }) => ({ id, name, team, connected })),
+      game: publicGame(room.game, room.players),
     };
   }
 
@@ -168,4 +217,33 @@ export class RoomStore {
   private touch(room: Room): void {
     room.lastActivity = this.now();
   }
+}
+
+/** The game as everyone may see it: unrevealed answers are hidden. */
+export function publicGame(game: GameState, players: PublicPlayer[]): PublicGameState {
+  const buzzer = game.buzz && players.find((p) => p.id === game.buzz!.playerId);
+  return {
+    phase: game.phase,
+    round: game.round,
+    multiplier: roundMultiplier(game.round),
+    prompt: game.question?.prompt ?? null,
+    slots: (game.question?.answers ?? []).map((answer, i) =>
+      game.revealed[i] ? { text: answer.text, points: answer.points } : null,
+    ),
+    bank: game.bank,
+    strikes: game.strikes,
+    faceoffStrikes: game.faceoffStrikes,
+    scores: { ...game.scores },
+    controllingTeam: game.controllingTeam,
+    buzz: game.buzz && {
+      playerId: game.buzz.playerId,
+      name: buzzer ? buzzer.name : "Someone",
+      team: game.buzz.team,
+    },
+    roundResult: game.roundResult && { ...game.roundResult },
+    winningScore: game.winningScore,
+    decided: isGameDecided(game),
+    questionsLeft: game.upcoming.length,
+    lastEvent: { ...game.lastEvent },
+  };
 }

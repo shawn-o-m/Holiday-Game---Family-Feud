@@ -109,3 +109,86 @@ describe("room events", () => {
     expect(result.ok).toBe(false);
   });
 });
+
+describe("gameplay events", () => {
+  /** Sets up a host, a board and one player on each team. */
+  async function setUpGame() {
+    const host = newClient();
+    const created = await host.emitWithAck("host:create");
+    if (!created.ok) throw new Error(created.error);
+    const { code } = created.data;
+    const board = newClient();
+    await board.emitWithAck("board:watch", { code });
+    const alice = newClient();
+    const bob = newClient();
+    await alice.emitWithAck("player:join", { code, name: "Alice" });
+    await bob.emitWithAck("player:join", { code, name: "Bob" });
+    await alice.emitWithAck("player:pickTeam", { team: "A" });
+    await bob.emitWithAck("player:pickTeam", { team: "B" });
+    return { host, board, alice, bob };
+  }
+
+  it("runs a round: buzz, reveal, control, strikes, steal", async () => {
+    const { host, board, alice, bob } = await setUpGame();
+
+    const hostSawQuestion = new Promise<unknown>((resolve) =>
+      host.on("host:question", (q) => q && resolve(q)),
+    );
+    expect(await host.emitWithAck("host:action", { type: "startGame" })).toEqual({ ok: true, data: null });
+    expect(await hostSawQuestion).toMatchObject({ answers: expect.any(Array) });
+
+    // First buzz wins; the second is refused.
+    const sawBuzz = nextState(board, (s) => s.game.buzz?.name === "Bob");
+    expect((await bob.emitWithAck("player:buzz")).ok).toBe(true);
+    expect((await alice.emitWithAck("player:buzz")).ok).toBe(false);
+    expect((await sawBuzz).game.buzz?.team).toBe("B");
+
+    // Bob says the top answer; his team plays.
+    const sawReveal = nextState(board, (s) => s.game.slots[0] !== null);
+    await host.emitWithAck("host:action", { type: "reveal", index: 0 });
+    const revealed = await sawReveal;
+    expect(revealed.game.bank).toBe(revealed.game.slots[0]!.points);
+
+    await host.emitWithAck("host:action", { type: "giveControl", team: "B" });
+    for (let i = 0; i < 3; i++) await host.emitWithAck("host:action", { type: "strike" });
+
+    // Alice's team fails to steal: Bob's team keeps the bank.
+    const sawEnd = nextState(board, (s) => s.game.phase === "roundOver");
+    await host.emitWithAck("host:action", { type: "strike" });
+    const ended = await sawEnd;
+    expect(ended.game.roundResult).toMatchObject({ team: "B", stolen: false });
+    expect(ended.game.scores.B).toBe(revealed.game.bank);
+  });
+
+  it("never sends unrevealed answers to the board or phones", async () => {
+    const { host, board } = await setUpGame();
+    const sawStart = nextState(board, (s) => s.game.phase === "faceoff");
+    await host.emitWithAck("host:action", { type: "startGame" });
+    const state = await sawStart;
+    expect(state.game.prompt).toBeTruthy();
+    expect(state.game.slots.length).toBeGreaterThanOrEqual(3);
+    expect(state.game.slots.every((slot) => slot === null)).toBe(true);
+  });
+
+  it("only lets the host run the game", async () => {
+    const { alice } = await setUpGame();
+    const result = await alice.emitWithAck("host:action", { type: "startGame" });
+    expect(result).toEqual({ ok: false, error: "Only the host can do that." });
+  });
+
+  it("rejects malformed host actions", async () => {
+    const { host } = await setUpGame();
+    await host.emitWithAck("host:action", { type: "startGame" });
+    for (const bad of [{ type: "reveal", index: "0" }, { type: "giveControl", team: "C" }, { type: "buzz" }]) {
+      // @ts-expect-error: deliberately sending messages a tampered browser might send
+      expect((await host.emitWithAck("host:action", bad)).ok).toBe(false);
+    }
+  });
+
+  it("locks teams once the game starts", async () => {
+    const { host, alice } = await setUpGame();
+    await host.emitWithAck("host:action", { type: "startGame" });
+    const result = await alice.emitWithAck("player:pickTeam", { team: "B" });
+    expect(result).toEqual({ ok: false, error: "Teams are locked once the game starts." });
+  });
+});
