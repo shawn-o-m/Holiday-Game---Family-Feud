@@ -1,0 +1,49 @@
+# Continuous Integration (CI): GitHub runs these checks on a fresh computer
+# for every pull request and every push to main. If any step fails, the PR
+# shows a red ❌ and we fix it before merging.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# If you push again while checks are still running, cancel the old run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Lint, type check, test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Install Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        # "npm ci" installs exactly what package-lock.json says, so CI uses
+        # the same versions we do.
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build
+        run: npm run build

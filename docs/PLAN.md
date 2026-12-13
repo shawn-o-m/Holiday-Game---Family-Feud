@@ -100,7 +100,7 @@ messages to each other at any time.
 first, the score). Phones and the board just display what the server says.
 This stops two phones from disagreeing, and it stops cheating.
 
-## 4. Proposed technology (to confirm)
+## 4. Technology
 
 | Part | Proposal | Why |
 |---|---|---|
@@ -174,7 +174,7 @@ smaller game that works beats a bigger one that breaks at the party.
 |---|---|---|
 | Game name | **Holiday Face-Off** | **Decided** (Dec 13) |
 | Hosting | Render (simplest) or Fly.io (more control) | **Open**, decide in Milestone 3 |
-| Stack | TypeScript + Next.js + Socket.IO as above | **Proposed**, please confirm |
+| Stack | TypeScript + Next.js + Socket.IO as above | **Decided** (Dec 13) |
 | Win target | 300 points | Default, change any time |
 
 ## 8. Risks
