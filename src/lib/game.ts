@@ -33,6 +33,10 @@ export interface GameState {
   controllingTeam: TeamId | null;
   /** Who buzzed first in the face-off. */
   buzz: { playerId: string; team: TeamId } | null;
+  /** Face-off progress: whose turn it is to answer, what each team got, and who won. */
+  faceoff: FaceoffState;
+  /** How many answers each team has given while in control (to rotate players). */
+  turns: Record<TeamId, number>;
   /** Set when a round ends: who got the points, and how many. */
   roundResult: { team: TeamId; points: number; stolen: boolean } | null;
   winningScore: number;
@@ -40,7 +44,26 @@ export interface GameState {
   lastEvent: { seq: number; type: GameEventType; index?: number };
 }
 
-export type GameEventType = "start" | "buzz" | "reveal" | "strike" | "control" | "award" | "end";
+export interface FaceoffState {
+  /** The team whose player should answer now, or null before anyone buzzes. */
+  turn: TeamId | null;
+  /** Each team's face-off answer: an answer index, "miss", or undefined if they haven't answered. */
+  answers: Partial<Record<TeamId, number | "miss">>;
+  /** Set once the face-off is decided. That team chooses to play or pass. */
+  winner: TeamId | null;
+}
+
+export type GameEventType =
+  | "start"
+  | "buzz"
+  | "reveal"
+  | "strike"
+  | "control"
+  | "award"
+  | "end"
+  | "skip"
+  | "score"
+  | "undo";
 
 export type GameAction =
   | { type: "startGame" }
@@ -49,8 +72,33 @@ export type GameAction =
   | { type: "reveal"; index: number }
   | { type: "strike" }
   | { type: "giveControl"; team: TeamId }
+  | { type: "playOrPass"; choice: "play" | "pass" }
   | { type: "nextRound" }
+  | { type: "skipQuestion" }
+  | { type: "adjustScore"; team: TeamId; delta: number }
   | { type: "newGame" };
+
+const emptyFaceoff = (): FaceoffState => ({ turn: null, answers: {}, winner: null });
+
+/**
+ * Works out the face-off after a team answers. The classic rules:
+ * the #1 answer wins outright; otherwise the other team gets a turn, and the
+ * better (higher-ranked) answer wins. If both miss, the next pair steps up.
+ */
+export function decideFaceoff(f: FaceoffState): FaceoffState {
+  const next: FaceoffState = { ...f, answers: { ...f.answers } };
+  const team = f.turn;
+  if (!team) return next;
+  const mine = f.answers[team];
+  const other = otherTeam(team);
+  const theirs = f.answers[other];
+  if (mine === 0) return { ...next, winner: team, turn: null };
+  if (theirs === undefined) return { ...next, turn: other };
+  // Both have answered now.
+  const rank = (a: number | "miss" | undefined) => (typeof a === "number" ? a : Infinity);
+  if (rank(mine) === Infinity && rank(theirs) === Infinity) return emptyFaceoff(); // both missed
+  return { ...next, winner: rank(mine) < rank(theirs) ? team : other, turn: null };
+}
 
 /** Points are multiplied in later rounds: x1, x1, x2, then x3. */
 export function roundMultiplier(round: number): number {
@@ -100,6 +148,8 @@ export function createGame(
     scores: { A: 0, B: 0 },
     controllingTeam: null,
     buzz: null,
+    faceoff: emptyFaceoff(),
+    turns: { A: 0, B: 0 },
     roundResult: null,
     winningScore: options.winningScore ?? DEFAULT_WINNING_SCORE,
     lastEvent: { seq: 0, type: "start" },
@@ -132,16 +182,11 @@ export function applyAction(
     event("award");
   };
 
-  // Moves to the next question, or ends the game if there isn't one.
-  const startNextRound = () => {
+  // Puts the next question on the board. Returns false if there are none left.
+  const loadNextQuestion = (): boolean => {
     const id = s.upcoming.shift();
     const question = questions.find((q) => q.id === id);
-    if (!question) {
-      s.phase = "gameOver";
-      event("end");
-      return;
-    }
-    s.round += 1;
+    if (!question) return false;
     s.question = question;
     s.revealed = question.answers.map(() => false);
     s.bank = 0;
@@ -149,8 +194,20 @@ export function applyAction(
     s.faceoffStrikes = 0;
     s.controllingTeam = null;
     s.buzz = null;
+    s.faceoff = emptyFaceoff();
     s.roundResult = null;
     s.phase = "faceoff";
+    return true;
+  };
+
+  // Moves to the next round, or ends the game if there are no questions left.
+  const startNextRound = () => {
+    if (!loadNextQuestion()) {
+      s.phase = "gameOver";
+      event("end");
+      return;
+    }
+    s.round += 1;
     event("start");
   };
 
@@ -164,7 +221,9 @@ export function applyAction(
     case "buzz": {
       if (s.phase !== "faceoff") return fail("Buzzers only work during the face-off.");
       if (s.buzz) return fail("Someone already buzzed in.");
+      if (s.faceoff.winner) return fail("The face-off is already decided.");
       s.buzz = { playerId: action.playerId, team: action.team };
+      s.faceoff = { ...emptyFaceoff(), turn: action.team };
       event("buzz");
       return done();
     }
@@ -172,6 +231,7 @@ export function applyAction(
     case "clearBuzz": {
       if (s.phase !== "faceoff") return fail("Buzzers only work during the face-off.");
       s.buzz = null;
+      s.faceoff = emptyFaceoff();
       event("buzz");
       return done();
     }
@@ -189,6 +249,11 @@ export function applyAction(
       if (s.phase === "roundOver") return done();
 
       s.bank += answer.points;
+      if (s.phase === "faceoff" && s.faceoff.turn) {
+        s.faceoff.answers[s.faceoff.turn] = action.index;
+        s.faceoff = decideFaceoff(s.faceoff);
+      }
+      if (s.phase === "play") s.turns[s.controllingTeam!] += 1;
       if (s.phase === "steal") {
         award(otherTeam(s.controllingTeam!), true); // steal succeeded
       } else if (s.phase === "play" && s.revealed.every(Boolean)) {
@@ -200,10 +265,16 @@ export function applyAction(
     case "strike": {
       if (s.phase === "faceoff") {
         s.faceoffStrikes += 1;
+        if (s.faceoff.turn) {
+          s.faceoff.answers[s.faceoff.turn] = "miss";
+          s.faceoff = decideFaceoff(s.faceoff);
+          if (!s.faceoff.turn && !s.faceoff.winner) s.buzz = null; // both missed: next pair buzzes
+        }
         event("strike");
         return done();
       }
       if (s.phase === "play") {
+        s.turns[s.controllingTeam!] += 1;
         s.strikes += 1;
         event("strike");
         if (s.strikes >= STRIKES_TO_LOSE_CONTROL) s.phase = "steal";
@@ -229,6 +300,30 @@ export function applyAction(
       event("control");
       // If the face-off somehow revealed everything, the round is already won.
       if (s.revealed.every(Boolean)) award(action.team, false);
+      return done();
+    }
+
+    case "playOrPass": {
+      if (s.phase !== "faceoff" || !s.faceoff.winner) return fail("The face-off isn't decided yet.");
+      const team = action.choice === "play" ? s.faceoff.winner : otherTeam(s.faceoff.winner);
+      return applyAction(s, { type: "giveControl", team }, questions);
+    }
+
+    case "skipQuestion": {
+      if (s.phase !== "faceoff" && s.phase !== "play" && s.phase !== "steal") {
+        return fail("You can only skip the question during a round.");
+      }
+      // The round number and scores stay; the bank and board reset with a new question.
+      if (!loadNextQuestion()) return fail("There are no more questions to swap in.");
+      event("skip");
+      return done();
+    }
+
+    case "adjustScore": {
+      if (s.phase === "lobby") return fail("The game hasn't started yet.");
+      if (!Number.isInteger(action.delta) || action.delta === 0) return fail("Enter a whole number of points.");
+      s.scores[action.team] = Math.max(0, s.scores[action.team] + action.delta);
+      event("score");
       return done();
     }
 

@@ -33,6 +33,12 @@ export interface PublicGameState {
   scores: Record<TeamId, number>;
   controllingTeam: TeamId | null;
   buzz: { playerId: string; name: string; team: TeamId } | null;
+  /** Face-off progress: whose turn it is and who won (null until decided). */
+  faceoff: { turn: TeamId | null; winner: TeamId | null };
+  /** Who steps up for each team in this round's face-off (players take turns). */
+  faceoffPlayers: Record<TeamId, string | null>;
+  /** During play: the player whose turn it is to answer. */
+  upNext: string | null;
   roundResult: { team: TeamId; points: number; stolen: boolean } | null;
   winningScore: number;
   /** True when the next "next round" will end the game. */
@@ -51,7 +57,10 @@ export interface RoomState {
 }
 
 /** What the host can do. Buzzing is for players, so it's left out. */
-export type HostAction = Exclude<GameAction, { type: "buzz" }>;
+export type HostAction =
+  | Exclude<GameAction, { type: "buzz" }>
+  | { type: "undo" }
+  | { type: "renameTeam"; team: TeamId; name: string };
 
 /** Replies use this shape: either it worked, with data, or here's why not. */
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string };

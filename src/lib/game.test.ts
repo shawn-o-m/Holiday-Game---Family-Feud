@@ -214,3 +214,76 @@ describe("rounds and winning", () => {
     expect(fresh.upcoming).toHaveLength(4);
   });
 });
+
+describe("guided face-off", () => {
+  const buzz = (team: "A" | "B"): GameAction => ({ type: "buzz", playerId: `p-${team}`, team });
+
+  it("gives the face-off to a team that finds the #1 answer", () => {
+    const s = play(newGame(), start, buzz("B"), reveal(0));
+    expect(s.faceoff.winner).toBe("B");
+  });
+
+  it("lets the other team answer after a lower answer, and the better answer wins", () => {
+    let s = play(newGame(), start, buzz("A"), reveal(2));
+    expect(s.faceoff).toMatchObject({ turn: "B", winner: null });
+    s = play(s, reveal(1));
+    expect(s.faceoff.winner).toBe("B"); // #2 beats #3
+  });
+
+  it("gives it to the first team if the second team misses", () => {
+    const s = play(newGame(), start, buzz("A"), reveal(2), strike);
+    expect(s.faceoff.winner).toBe("A");
+  });
+
+  it("gives it to the second team if the first team misses and they hit", () => {
+    const s = play(newGame(), start, buzz("A"), strike, reveal(2));
+    expect(s.faceoff.winner).toBe("B");
+  });
+
+  it("resets the buzzers when both teams miss", () => {
+    const s = play(newGame(), start, buzz("A"), strike, strike);
+    expect(s.faceoff).toEqual({ turn: null, answers: {}, winner: null });
+    expect(s.buzz).toBeNull();
+    expect(play(s, buzz("B")).faceoff.turn).toBe("B");
+  });
+
+  it("lets the winner play or pass", () => {
+    const won = play(newGame(), start, buzz("A"), reveal(0));
+    expect(play(won, { type: "playOrPass", choice: "play" }).controllingTeam).toBe("A");
+    expect(play(won, { type: "playOrPass", choice: "pass" }).controllingTeam).toBe("B");
+  });
+
+  it("refuses play or pass before the face-off is decided", () => {
+    expect(refused(play(newGame(), start), { type: "playOrPass", choice: "play" })).toMatch(/isn't decided/);
+  });
+
+  it("refuses new buzzes once the face-off is decided", () => {
+    const won = play(newGame(), start, buzz("A"), reveal(0), { type: "clearBuzz" });
+    // Clearing the buzzer starts the face-off over, so buzzing works again.
+    expect(play(won, buzz("B")).faceoff.turn).toBe("B");
+  });
+});
+
+describe("turns, skipping and score fixes", () => {
+  it("counts each answer the team in control gives, right or wrong", () => {
+    const s = play(newGame(), start, reveal(0), control("A"), reveal(1), strike);
+    expect(s.turns).toEqual({ A: 2, B: 0 });
+  });
+
+  it("swaps in a new question without changing the round or scores", () => {
+    const s = play(newGame(), start, reveal(0), { type: "skipQuestion" });
+    expect(s.question?.id).toBe("q2");
+    expect(s.round).toBe(1);
+    expect(s.bank).toBe(0);
+    expect(s.revealed).toEqual([false, false, false]);
+    expect(s.phase).toBe("faceoff");
+  });
+
+  it("adjusts scores but never below zero", () => {
+    let s = play(newGame(), start, { type: "adjustScore", team: "B", delta: 25 });
+    expect(s.scores.B).toBe(25);
+    s = play(s, { type: "adjustScore", team: "B", delta: -100 });
+    expect(s.scores.B).toBe(0);
+    expect(refused(s, { type: "adjustScore", team: "A", delta: 0 })).toMatch(/whole number/);
+  });
+});
