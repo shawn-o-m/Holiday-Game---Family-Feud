@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import { createGame } from "./game";
+import { hostGuide } from "./hostGuide";
+import type { RoomState } from "./protocol";
+import { publicGame } from "./rooms";
+
+function room(overrides: Partial<RoomState["game"]>, players: RoomState["players"] = []): RoomState {
+  return {
+    code: "GQZK",
+    hostConnected: true,
+    players,
+    teams: { A: { name: "Tinsel" }, B: { name: "Snowflake" } },
+    game: { ...publicGame(createGame(), []), ...overrides },
+  };
+}
+
+const player = (name: string, team: "A" | "B") => ({ id: name, name, team, connected: true });
+
+describe("hostGuide", () => {
+  it("only makes Start the main action once both teams have players", () => {
+    expect(hostGuide(room({ phase: "lobby" })).actions[0].primary).toBe(false);
+    const ready = hostGuide(room({ phase: "lobby" }, [player("Ann", "A"), player("Bob", "B")]));
+    expect(ready.actions[0]).toMatchObject({ label: "Start the game", primary: true });
+  });
+
+  it("walks through the face-off", () => {
+    const waiting = hostGuide(room({ phase: "faceoff", faceoffPlayers: { A: "Ann", B: "Bob" } }));
+    expect(waiting.instruction).toMatch(/^Ann vs Bob/);
+    expect(waiting.strikeActive).toBe(false);
+
+    const buzzed = hostGuide(
+      room({
+        phase: "faceoff",
+        buzz: { playerId: "x", name: "Bob", team: "B" },
+        faceoff: { turn: "B", winner: null },
+      }),
+    );
+    expect(buzzed.instruction).toMatch(/^Bob buzzed in first/);
+    expect(buzzed.strikeActive).toBe(true);
+
+    const won = hostGuide(room({ phase: "faceoff", faceoff: { turn: null, winner: "B" } }));
+    expect(won.actions.map((a) => a.action)).toEqual([
+      { type: "playOrPass", choice: "play" },
+      { type: "playOrPass", choice: "pass" },
+    ]);
+  });
+
+  it("explains play, the steal and the end of the round", () => {
+    expect(hostGuide(room({ phase: "play", controllingTeam: "A", strikes: 1, upNext: "Ann" })).instruction).toBe(
+      "Tinsel is playing (1 of 3 strikes). Ann answers next. Tap their answer, or Strike.",
+    );
+    expect(hostGuide(room({ phase: "steal", controllingTeam: "A" })).instruction).toMatch(/^Snowflake can steal/);
+    const over = hostGuide(
+      room({ phase: "roundOver", decided: true, roundResult: { team: "B", points: 90, stolen: true } }),
+    );
+    expect(over.instruction).toMatch(/^Snowflake stole 90 points/);
+    expect(over.actions[0].label).toBe("Finish the game");
+  });
+});

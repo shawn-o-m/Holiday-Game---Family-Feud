@@ -700,3 +700,216 @@ a.button {
     transform: scale(1.06);
   }
 }
+
+/* ---------- Host screen: guided layout ---------- */
+
+.phase-stepper {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+}
+
+.phase-stepper li {
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid rgba(169, 184, 204, 0.35);
+  color: var(--muted);
+}
+
+.phase-stepper li.current {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--bg);
+  font-weight: 700;
+}
+
+.next-step {
+  width: 100%;
+  max-width: 36rem;
+  padding: 1rem 1.25rem;
+  border-radius: 1rem;
+  border: 2px solid var(--gold);
+  background: rgba(245, 197, 66, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.next-step-label {
+  color: var(--gold);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.85rem;
+}
+
+.next-step-label span {
+  color: var(--muted);
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.next-step-text {
+  font-size: 1.2rem;
+  line-height: 1.4;
+}
+
+.next-step-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.next-step-actions .button {
+  flex: 1 1 10rem;
+}
+
+.host-controls .host-answers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.host-controls .host-answer {
+  min-height: 4rem;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: left;
+}
+
+.host-answer:disabled:not(.shown) {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.host-answer-rank {
+  color: var(--gold);
+  font-weight: 800;
+}
+
+.host-answer-text {
+  flex: 1;
+}
+
+.host-answer-points {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.shortcuts {
+  font-size: 0.8rem;
+}
+
+/* Leaves room so the fixed bar never covers the last answers. */
+.host-controls:has(.host-bar) {
+  padding-bottom: 6rem;
+}
+
+.host-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: 1fr 1.4fr 1fr;
+  gap: 0.5rem;
+  padding: 0.75rem max(0.75rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom))
+    max(0.75rem, env(safe-area-inset-left));
+  background: rgba(11, 31, 58, 0.95);
+  border-top: 1px solid rgba(169, 184, 204, 0.25);
+  backdrop-filter: blur(6px);
+}
+
+.host-bar .button {
+  min-height: 3.25rem;
+  padding-inline: 0.5rem;
+}
+
+.more-menu {
+  width: 100%;
+  max-width: 36rem;
+  padding: 1rem;
+  border-radius: 1rem;
+  background: rgba(18, 48, 90, 0.9);
+  border: 1px solid rgba(169, 184, 204, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.score-amount,
+.team-name-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.score-amount input,
+.team-name-field input {
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid rgba(169, 184, 204, 0.4);
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--text);
+  font-size: 1.1rem;
+}
+
+.score-fix {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+
+.team-names {
+  width: 100%;
+  max-width: 36rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 5.5rem;
+  transform: translateX(-50%);
+  z-index: 20;
+  padding: 0.6rem 1.1rem;
+  border-radius: 999px;
+  background: var(--green);
+  color: var(--bg);
+  font-weight: 700;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  animation: toast-in 0.2s ease-out;
+}
+
+.toast-bad {
+  background: var(--red);
+  color: white;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 0.5rem);
+  }
+}
+
+.your-turn {
+  padding: 0.5rem 1rem;
+  border-radius: 999px;
+  background: var(--gold);
+  color: var(--bg);
+  font-weight: 800;
+  font-size: 1.2rem;
+  animation: toast-in 0.3s ease-out;
+}

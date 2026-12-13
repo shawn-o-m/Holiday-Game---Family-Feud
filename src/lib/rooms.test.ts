@@ -165,6 +165,12 @@ describe("RoomStore gameplay helpers", () => {
     expect(store.getState(code)!.game.upNext).toBe("Ann"); // back to the start
   });
 
+  it("only lets this round's face-off players buzz", () => {
+    const { store, code, ids } = gameRoom();
+    expect(store.buzz(code, ids[2])).toEqual({ ok: false, error: "It's Ann's turn to face off." }); // Cat
+    expect(store.buzz(code, ids[0]).ok).toBe(true); // Ann
+  });
+
   it("renames teams, within limits", () => {
     const { store, code } = gameRoom();
     expect(store.hostAction(code, { type: "renameTeam", team: "A", name: "  The   Smiths " }).ok).toBe(true);

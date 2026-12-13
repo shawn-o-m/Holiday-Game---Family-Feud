@@ -111,6 +111,11 @@ export function PlayScreen() {
     const me = state.players.find((p) => p.id === playerId);
     const { game } = state;
     const iBuzzed = game.buzz?.playerId === playerId;
+    // The server only accepts a buzz from this round's face-off player, so
+    // everyone else sees who is up instead of a buzzer that would fail.
+    const facingOff = me?.team ? game.faceoffPlayers[me.team] : null;
+    const iFaceOff = facingOff === null || facingOff === me?.name;
+    const iAmUp = game.phase === "play" && game.controllingTeam === me?.team && game.upNext === me?.name;
     return (
       <main className="screen phone">
         <p className="eyebrow">
@@ -119,15 +124,24 @@ export function PlayScreen() {
         <Scoreboard state={state} />
         {game.prompt && <h2 className="prompt small">{game.prompt}</h2>}
 
-        {game.phase === "faceoff" && me?.team && (
-          <button
-            className={`buzzer ${iBuzzed ? "won" : ""}`}
-            disabled={game.buzz !== null}
-            onClick={buzz}
-          >
-            {iBuzzed ? "You're first!" : game.buzz ? "Too late!" : "BUZZ"}
-          </button>
+        {game.phase === "faceoff" && me?.team && iFaceOff && (
+          <>
+            <p className="your-turn">You&apos;re facing off!</p>
+            <button
+              className={`buzzer ${iBuzzed ? "won" : ""}`}
+              disabled={game.buzz !== null}
+              onClick={buzz}
+            >
+              {iBuzzed ? "You're first!" : game.buzz ? "Too late!" : "BUZZ"}
+            </button>
+          </>
         )}
+        {game.phase === "faceoff" && me?.team && !iFaceOff && facingOff && (
+          <p className="hint">
+            {facingOff} is facing off for your team. No shouting out answers!
+          </p>
+        )}
+        {iAmUp && <p className="your-turn">You&apos;re up! Give your answer.</p>}
 
         <p className="status-banner">{statusLine(state)}</p>
         {game.phase === "play" && <p className="hint">Strikes: {"✕".repeat(game.strikes) || "none"}</p>}
