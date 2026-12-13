@@ -60,6 +60,7 @@ with a green dot.
 | `src/lib/` | Game logic in plain TypeScript, with tests next to it |
 | `.github/workflows/ci.yml` | The automatic checks that run on every PR |
 | `render.yaml` | How Render builds and runs the live app |
+| `src/data/questions.json` | The survey questions ([how to write them](docs/QUESTIONS.md)) |
 | `docs/PLAN.md` | The project plan |
 
 ## How we work on this repo

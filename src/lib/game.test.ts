@@ -1,0 +1,216 @@
+import { describe, expect, it } from "vitest";
+import {
+  applyAction,
+  createGame,
+  isGameDecided,
+  roundMultiplier,
+  type GameAction,
+  type GameState,
+} from "./game";
+import type { Question } from "./questions";
+
+// Small made-up questions keep the arithmetic easy to follow.
+const QUESTIONS: Question[] = [
+  {
+    id: "q1",
+    prompt: "Name a color",
+    answers: [
+      { text: "Red", points: 40 },
+      { text: "Blue", points: 30 },
+      { text: "Green", points: 20 },
+    ],
+  },
+  {
+    id: "q2",
+    prompt: "Name a pet",
+    answers: [
+      { text: "Dog", points: 50 },
+      { text: "Cat", points: 30 },
+      { text: "Fish", points: 10 },
+    ],
+  },
+  {
+    id: "q3",
+    prompt: "Name a season",
+    answers: [
+      { text: "Summer", points: 50 },
+      { text: "Winter", points: 25 },
+      { text: "Fall", points: 15 },
+    ],
+  },
+  {
+    id: "q4",
+    prompt: "Name a drink",
+    answers: [
+      { text: "Water", points: 45 },
+      { text: "Coffee", points: 35 },
+      { text: "Tea", points: 10 },
+    ],
+  },
+];
+
+// random() = 0.99 keeps the shuffled order the same as the list above.
+const newGame = (winningScore = 300) =>
+  createGame({ questions: QUESTIONS, winningScore, random: () => 0.99 });
+
+/** Applies actions in order and fails the test if any is refused. */
+function play(state: GameState, ...actions: GameAction[]): GameState {
+  return actions.reduce((s, action) => {
+    const result = applyAction(s, action, QUESTIONS);
+    if (!result.ok) throw new Error(`${action.type} refused: ${result.error}`);
+    return result.data;
+  }, state);
+}
+
+function refused(state: GameState, action: GameAction): string {
+  const result = applyAction(state, action, QUESTIONS);
+  if (result.ok) throw new Error(`${action.type} should have been refused`);
+  return result.error;
+}
+
+const start: GameAction = { type: "startGame" };
+const strike: GameAction = { type: "strike" };
+const reveal = (index: number): GameAction => ({ type: "reveal", index });
+const control = (team: "A" | "B"): GameAction => ({ type: "giveControl", team });
+
+describe("round multipliers", () => {
+  it("goes x1, x1, x2, x3, x3", () => {
+    expect([1, 2, 3, 4, 5].map(roundMultiplier)).toEqual([1, 1, 2, 3, 3]);
+  });
+});
+
+describe("starting a game", () => {
+  it("starts in the lobby, then moves to the first face-off", () => {
+    const game = newGame();
+    expect(game.phase).toBe("lobby");
+    const started = play(game, start);
+    expect(started.phase).toBe("faceoff");
+    expect(started.round).toBe(1);
+    expect(started.question?.id).toBe("q1");
+    expect(started.revealed).toEqual([false, false, false]);
+  });
+
+  it("can't be started twice", () => {
+    expect(refused(play(newGame(), start), start)).toMatch(/already started/);
+  });
+
+  it("never changes the state it was given", () => {
+    const before = play(newGame(), start);
+    const copy = structuredClone(before);
+    play(before, reveal(0), control("A"), strike);
+    expect(before).toEqual(copy);
+  });
+});
+
+describe("face-off", () => {
+  it("accepts only the first buzz until the host clears it", () => {
+    let s = play(newGame(), start, { type: "buzz", playerId: "p1", team: "A" });
+    expect(s.buzz).toEqual({ playerId: "p1", team: "A" });
+    expect(refused(s, { type: "buzz", playerId: "p2", team: "B" })).toMatch(/already buzzed/);
+    s = play(s, { type: "clearBuzz" }, { type: "buzz", playerId: "p2", team: "B" });
+    expect(s.buzz?.playerId).toBe("p2");
+  });
+
+  it("refuses buzzes outside the face-off", () => {
+    expect(refused(newGame(), { type: "buzz", playerId: "p1", team: "A" })).toMatch(/face-off/);
+  });
+
+  it("adds face-off answers to the bank, and strikes there don't cost anything", () => {
+    const s = play(newGame(), start, strike, reveal(1));
+    expect(s.faceoffStrikes).toBe(1);
+    expect(s.bank).toBe(30);
+    expect(s.phase).toBe("faceoff");
+  });
+
+  it("hands control to the chosen team (won the face-off, or the other team after a pass)", () => {
+    const s = play(newGame(), start, reveal(0), control("B"));
+    expect(s.phase).toBe("play");
+    expect(s.controllingTeam).toBe("B");
+  });
+});
+
+describe("playing a question", () => {
+  it("awards the bank to the team in control when they clear the board", () => {
+    const s = play(newGame(), start, reveal(0), control("A"), reveal(2), strike, reveal(1));
+    expect(s.phase).toBe("roundOver");
+    expect(s.scores).toEqual({ A: 90, B: 0 });
+    expect(s.roundResult).toEqual({ team: "A", points: 90, stolen: false });
+  });
+
+  it("moves to the steal after three strikes", () => {
+    const s = play(newGame(), start, reveal(0), control("A"), strike, strike);
+    expect(s.phase).toBe("play");
+    expect(play(s, strike).phase).toBe("steal");
+  });
+
+  it("gives the whole bank, plus the stolen answer, to the other team on a successful steal", () => {
+    const s = play(newGame(), start, reveal(0), control("A"), strike, strike, strike, reveal(2));
+    expect(s.scores).toEqual({ A: 0, B: 60 }); // 40 + 20
+    expect(s.roundResult).toEqual({ team: "B", points: 60, stolen: true });
+  });
+
+  it("lets the team in control keep the bank when the steal fails", () => {
+    const s = play(newGame(), start, reveal(0), control("A"), strike, strike, strike, strike);
+    expect(s.scores).toEqual({ A: 40, B: 0 });
+    expect(s.roundResult?.stolen).toBe(false);
+  });
+
+  it("refuses revealing an answer twice or one that doesn't exist", () => {
+    const s = play(newGame(), start, reveal(0));
+    expect(refused(s, reveal(0))).toMatch(/already showing/);
+    expect(refused(s, reveal(7))).toMatch(/no answer/);
+  });
+
+  it("shows the remaining answers after the round without changing scores", () => {
+    const over = play(newGame(), start, reveal(0), control("A"), strike, strike, strike, strike);
+    const shown = play(over, reveal(1), reveal(2));
+    expect(shown.revealed).toEqual([true, true, true]);
+    expect(shown.scores).toEqual(over.scores);
+  });
+});
+
+describe("rounds and winning", () => {
+  /** Plays a round where `team` clears the board. */
+  const sweep = (s: GameState, team: "A" | "B") =>
+    play(s, reveal(0), control(team), reveal(1), reveal(2));
+
+  it("applies the multiplier to later rounds", () => {
+    let s = play(newGame(), start);
+    s = sweep(s, "A"); // round 1: 90 x1
+    s = sweep(play(s, { type: "nextRound" }), "B"); // round 2: 90 x1
+    s = sweep(play(s, { type: "nextRound" }), "B"); // round 3: 90 x2
+    expect(s.round).toBe(3);
+    expect(s.scores).toEqual({ A: 90, B: 270 });
+  });
+
+  it("ends the game when a team reaches the winning score", () => {
+    let s = play(newGame(100), start);
+    s = sweep(s, "A");
+    expect(isGameDecided(s)).toBe(false);
+    s = sweep(play(s, { type: "nextRound" }), "A"); // A has 180
+    expect(isGameDecided(s)).toBe(true);
+    s = play(s, { type: "nextRound" });
+    expect(s.phase).toBe("gameOver");
+  });
+
+  it("ends the game when it runs out of questions", () => {
+    let s = play(newGame(10_000), start);
+    for (let i = 0; i < QUESTIONS.length; i++) s = play(sweep(s, "A"), { type: "nextRound" });
+    expect(s.phase).toBe("gameOver");
+  });
+
+  it("refuses moving on before the round is over", () => {
+    expect(refused(play(newGame(), start), { type: "nextRound" })).toMatch(/Finish/);
+  });
+
+  it("starts a new game with fresh scores, playing unused questions first", () => {
+    let s = play(newGame(100), start);
+    s = sweep(s, "A");
+    s = play(sweep(play(s, { type: "nextRound" }), "A"), { type: "nextRound" });
+    const fresh = play(s, { type: "newGame" });
+    expect(fresh.phase).toBe("lobby");
+    expect(fresh.scores).toEqual({ A: 0, B: 0 });
+    expect(fresh.upcoming.slice(0, 2)).toEqual(["q3", "q4"]);
+    expect(fresh.upcoming).toHaveLength(4);
+  });
+});
