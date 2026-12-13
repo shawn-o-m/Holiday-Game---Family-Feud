@@ -4,6 +4,8 @@
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { GameBoard } from "@/components/GameBoard";
+import { SoundButton, useSoundEnabled } from "@/components/SoundButton";
+import { useBoardSounds } from "@/components/useBoardSounds";
 import { TeamColumns } from "@/components/TeamColumns";
 import type { RoomState } from "@/lib/protocol";
 import { getSocket } from "@/lib/socket";
@@ -11,6 +13,8 @@ import { getSocket } from "@/lib/socket";
 export function BoardScreen({ code }: { code: string }) {
   const [state, setState] = useState<RoomState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const soundOn = useSoundEnabled();
+  useBoardSounds(state, soundOn);
   // The site address, for the QR code. Empty during server rendering; that's
   // fine because the QR only shows once the room state arrives in the browser.
   const [origin] = useState(() => (typeof window === "undefined" ? "" : window.location.origin));
@@ -42,6 +46,7 @@ export function BoardScreen({ code }: { code: string }) {
   if (state.game.phase !== "lobby") {
     return (
       <main className="screen board">
+        <SoundButton />
         <GameBoard state={state} />
         <p className="corner-code">
           Join: {host}/play · <strong>{state.code}</strong>
@@ -52,6 +57,7 @@ export function BoardScreen({ code }: { code: string }) {
 
   return (
     <main className="screen board">
+      <SoundButton />
       <h1 className="title">Holiday Face-Off</h1>
       <div className="join-panel">
         {origin && <QRCodeSVG value={joinUrl} size={180} marginSize={2} className="qr" />}

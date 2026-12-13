@@ -670,3 +670,33 @@ a.button {
   background: var(--bg);
   color: var(--gold);
 }
+
+/* ---------- Sound button ---------- */
+
+.sound-button {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 5;
+  padding: 0.5rem 0.9rem;
+  border-radius: 999px;
+  border: 2px solid var(--gold);
+  background: var(--gold);
+  color: var(--bg);
+  font-weight: 700;
+  cursor: pointer;
+  animation: pulse 2s ease-in-out infinite;
+}
+
+.sound-button.on {
+  background: transparent;
+  color: var(--muted);
+  border-color: rgba(255, 255, 255, 0.2);
+  animation: none;
+}
+
+@keyframes pulse {
+  50% {
+    transform: scale(1.06);
+  }
+}
