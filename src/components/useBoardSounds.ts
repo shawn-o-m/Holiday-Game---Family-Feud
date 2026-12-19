@@ -83,7 +83,8 @@ export function useBoardSounds(state: RoomState | null, soundOn: boolean, beat: 
     switch (event.type) {
       case "reveal":
         // After the round, the leftover answers just ding (no applause).
-        return top && phase !== "roundOver" ? playTopAnswer() : playDing();
+        if (phase === "roundOver") return playDing(false);
+        return top ? playTopAnswer() : playDing();
       case "strike":
         return playStrike();
       case "buzz":
@@ -104,7 +105,7 @@ export function useBoardSounds(state: RoomState | null, soundOn: boolean, beat: 
         return playRoundStart();
       case "fastReveal":
       case "fastEnd":
-        return playDing();
+        return playDing(false);
       case "fastDuplicate":
         return playDuplicate();
       case "fastWin":

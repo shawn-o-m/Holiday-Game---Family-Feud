@@ -218,9 +218,13 @@ describe("rounds and winning", () => {
 describe("guided face-off", () => {
   const buzz = (team: "A" | "B"): GameAction => ({ type: "buzz", playerId: `p-${team}`, team });
 
+  it("gives 10 seconds to answer unless the host changes it", () => {
+    expect(newGame().faceoffSeconds).toBe(10);
+  });
+
   it("starts the answer clock on a buzz and stops it on an answer", () => {
-    let s = play(newGame(), { type: "setFaceoffTimer", seconds: 3 }, start, { type: "buzz", playerId: "p-A", team: "A", at: 1000 });
-    expect(s.faceoff.clockEndsAt).toBe(4000);
+    let s = play(newGame(), { type: "setFaceoffTimer", seconds: 15 }, start, { type: "buzz", playerId: "p-A", team: "A", at: 1000 });
+    expect(s.faceoff.clockEndsAt).toBe(16000);
     s = play(s, { type: "strike" });
     expect(s.faceoff).toMatchObject({ turn: "B", clockEndsAt: null });
     expect(refused(s, { type: "setFaceoffTimer", seconds: 0 })).toMatch(/before the game starts/);
