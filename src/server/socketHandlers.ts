@@ -9,7 +9,7 @@ import type {
   TeamId,
 } from "../lib/protocol";
 import { FAMILY_MODES, parseFamilyQuestions, type FamilyMode } from "../lib/familyQuestions";
-import { TEAM_IDS } from "../lib/protocol";
+import { CHEERS, TEAM_IDS } from "../lib/protocol";
 import { RoomStore } from "../lib/rooms";
 import { serverVersion } from "../lib/version";
 
@@ -18,7 +18,12 @@ interface SocketData {
   code?: string;
   role?: "host" | "board" | "player";
   playerId?: string;
+  /** When this player last cheered (ms), to stop cheer spam. */
+  lastCheerAt?: number;
 }
+
+/** A player can cheer at most once per this many milliseconds. */
+export const CHEER_COOLDOWN_MS = 1000;
 
 export type GameServer = Server<ClientToServerEvents, ServerToClientEvents, object, SocketData>;
 type GameSocket = Socket<ClientToServerEvents, ServerToClientEvents, object, SocketData>;
@@ -186,6 +191,19 @@ export function registerSocketHandlers(io: GameServer, store: RoomStore = new Ro
       const result = store.buzz(code, playerId);
       reply(result);
       if (result.ok) broadcast(code);
+    });
+
+    socket.on("player:cheer", (args) => {
+      const { code, role, playerId, lastCheerAt = 0 } = socket.data;
+      if (role !== "player" || !code || !playerId) return;
+      const kind = args?.kind;
+      if (!CHEERS.includes(kind)) return;
+      const now = Date.now();
+      if (now - lastCheerAt < CHEER_COOLDOWN_MS) return;
+      socket.data.lastCheerAt = now;
+      const player = store.getState(code)?.players.find((p) => p.id === playerId);
+      if (!player) return;
+      io.to(code).emit("room:cheer", { kind, name: player.name, team: player.team });
     });
 
     socket.on("disconnect", () => {

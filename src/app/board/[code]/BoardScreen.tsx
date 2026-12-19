@@ -3,10 +3,11 @@
 // The TV screen: big room code, a QR code to join, and the team lineups.
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
+import { CheerOverlay } from "@/components/Cheers";
 import { FastRoundBoard } from "@/components/FastRoundBoard";
 import { GameBoard } from "@/components/GameBoard";
 import { BEAT_MS } from "@/lib/revealBeat";
-import { Confetti, RoundCard, WinnerScreen } from "@/components/ShowMoments";
+import { Confetti, FamilyIntro, RoundCard, WinnerScreen } from "@/components/ShowMoments";
 import { SoundButton, useSoundEnabled } from "@/components/SoundButton";
 import { FullscreenButton, useWakeLock } from "@/components/TvTools";
 import Link from "next/link";
@@ -93,10 +94,17 @@ export function BoardScreen({ code }: { code: string }) {
         ) : (
           <GameBoard state={state} beat={beat} />
         )}
-        {event === "start" && game.phase === "faceoff" && <RoundCard state={state} />}
+        {event === "start" &&
+          game.phase === "faceoff" &&
+          (game.round === 1 ? (
+            <FamilyIntro key={game.lastEvent.seq} state={state} />
+          ) : (
+            <RoundCard state={state} />
+          ))}
         {celebrate && (
           <Confetti key={game.lastEvent.seq} delay={beat?.seq === game.lastEvent.seq ? BEAT_MS / 1000 : 0} />
         )}
+        <CheerOverlay soundOn={soundOn} />
         {startScreen}
         <p className="corner-code">
           Join: {host}/play · <strong>{state.code}</strong>

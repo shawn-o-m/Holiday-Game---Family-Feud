@@ -108,6 +108,25 @@ describe("room events", () => {
     await sawGone;
   });
 
+  it("passes cheers to the board, one per second per player", async () => {
+    const host = newClient();
+    const created = await host.emitWithAck("host:create");
+    if (!created.ok) throw new Error(created.error);
+    const { code } = created.data;
+    const board = newClient();
+    await board.emitWithAck("board:watch", { code });
+    const phone = newClient();
+    await phone.emitWithAck("player:join", { code, name: "Grandma" });
+
+    const cheers: string[] = [];
+    board.on("room:cheer", (c) => cheers.push(`${c.name}:${c.kind}`));
+    phone.emit("player:cheer", { kind: "good" });
+    phone.emit("player:cheer", { kind: "clap" }); // too soon: dropped
+    phone.emit("player:cheer", { kind: "boo" as never }); // not a cheer: dropped
+    await new Promise((r) => setTimeout(r, 200));
+    expect(cheers).toEqual(["Grandma:good"]);
+  });
+
   it("rejects joining a room that doesn't exist", async () => {
     const result = await newClient().emitWithAck("player:join", { code: "BCDF", name: "Bob" });
     expect(result.ok).toBe(false);

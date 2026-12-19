@@ -8,6 +8,15 @@ import type { GameAction, GameEventType, Phase } from "./game";
 import type { Question } from "./questions";
 
 export type TeamId = "A" | "B";
+
+/** Reactions players can send from their phones; the TV shows them and plays a cheer. */
+export const CHEERS = ["good", "clap", "ooh"] as const;
+export type CheerKind = (typeof CHEERS)[number];
+export interface Cheer {
+  kind: CheerKind;
+  name: string;
+  team: TeamId | null;
+}
 export const TEAM_IDS: readonly TeamId[] = ["A", "B"];
 
 /** A player as everyone in the room sees them (no secrets in here). */
@@ -50,6 +59,10 @@ export interface PublicGameState {
   questionsLeft: number;
   /** The bonus game, once it starts. */
   fast: PublicFastRound | null;
+  /** True during the sudden-death round (one face-off decides the game). */
+  suddenDeath: boolean;
+  /** Once the main game is over: the winning team, or null for a tie. */
+  winner: TeamId | null;
   /** How many family-written questions are in this game, and how they're used. */
   family: { count: number; mode: FamilyMode };
   lastEvent: { seq: number; type: GameEventType; index?: number };
@@ -98,6 +111,8 @@ export interface ClientToServerEvents {
   "host:action": (action: HostAction, reply: (result: Result<null>) => void) => void;
   /** A player hits their buzzer during the face-off. */
   "player:buzz": (reply: (result: Result<null>) => void) => void;
+  /** A player cheers ("Good answer!", a clap...). Limited to one a second per player. */
+  "player:cheer": (args: { kind: CheerKind }) => void;
   /** A player picks (or switches) team. */
   "player:pickTeam": (args: { team: TeamId }, reply: (result: Result<null>) => void) => void;
 }
@@ -110,6 +125,8 @@ export interface ServerToClientEvents {
   "host:question": (question: Question | null) => void;
   /** Only sent to the host during the Fast Round: every question and answer given so far. */
   "host:fast": (fast: HostFastView | null) => void;
+  /** Someone cheered. Not part of the room state: it's a moment, not something to remember. */
+  "room:cheer": (cheer: Cheer) => void;
   /** The room no longer exists (for example, it expired). */
   "room:closed": () => void;
 }

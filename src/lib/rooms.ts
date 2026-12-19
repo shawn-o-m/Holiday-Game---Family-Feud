@@ -7,6 +7,7 @@ import {
   applyAction,
   createGame,
   isGameDecided,
+  leader,
   roundMultiplier,
   type GameAction,
   type GameState,
@@ -320,6 +321,8 @@ export function publicGame(game: GameState, players: PublicPlayer[]): PublicGame
     decided: isGameDecided(game),
     questionsLeft: game.upcoming.length,
     fast: game.fast && publicFastRound(game.fast),
+    suddenDeath: game.suddenDeath,
+    winner: game.phase === "gameOver" || game.phase === "fastRound" ? leader(game) : null,
     family: { count: game.family.questions.length, mode: game.family.mode },
     lastEvent: { ...game.lastEvent },
   };

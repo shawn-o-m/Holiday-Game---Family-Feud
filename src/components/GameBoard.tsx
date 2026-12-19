@@ -2,7 +2,7 @@
 import type { RoomState, TeamId } from "@/lib/protocol";
 import type { Beat } from "@/lib/revealBeat";
 import { statusLine } from "@/lib/status";
-import { Spotlight } from "./ShowMoments";
+import { answerCount, Spotlight } from "./ShowMoments";
 
 /** The TV board always shows 8 slots, like a real game-show board; unused ones stay blank. */
 const BOARD_SLOTS = 8;
@@ -42,8 +42,9 @@ export function GameBoard({ state, beat = null }: { state: RoomState; beat?: Bea
     <div className="game-board">
       <Scoreboard state={state} />
       <p className="round-label">
-        Round {game.round}
+        {game.suddenDeath ? "Sudden death" : `Round ${game.round}`}
         {game.multiplier > 1 && ` · ${game.multiplier === 2 ? "Double" : "Triple"} points`}
+        {` · ${answerCount(game.slots.length)}`}
       </p>
       <h2 className="prompt">{game.prompt}</h2>
 

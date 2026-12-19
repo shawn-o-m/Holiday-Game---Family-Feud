@@ -72,7 +72,9 @@ export function hostGuide(state: RoomState): HostGuide {
       return {
         ...base,
         step: "Face-off",
-        instruction: `${A && B ? `${A} vs ${B}: ` : ""}read the question out loud. The first to buzz on their phone answers.`,
+        instruction: game.suddenDeath
+          ? `Sudden death! ${A && B ? `${A} vs ${B}: ` : ""}read the question. The better face-off answer wins the whole game.`
+          : `${A && B ? `${A} vs ${B}: ` : ""}read the question out loud. The first to buzz on their phone answers.`,
         answersActive: true, // the host can still reveal if players shout instead of buzzing
       };
     }
@@ -115,13 +117,15 @@ export function hostGuide(state: RoomState): HostGuide {
     }
 
     case "gameOver": {
-      const { A, B } = game.scores;
+      const winner = game.winner;
       return {
         ...base,
         step: "Game over",
-        instruction: A === B ? "It's a tie!" : `${name(A > B ? "A" : "B")} wins the game, ${Math.max(A, B)} to ${Math.min(A, B)}!`,
+        instruction: !winner
+          ? "It's a tie!"
+          : `${name(winner)} wins the game, ${game.scores[winner]} to ${game.scores[otherTeam(winner)]}!`,
         actions: [
-          ...(A !== B
+          ...(winner
             ? [{ label: "Play the Fast Round", action: { type: "startFastRound" } as HostAction, primary: true }]
             : (["A", "B"] as const).map((team) => ({
                 label: `Fast Round for ${name(team)}`,
