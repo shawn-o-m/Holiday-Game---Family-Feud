@@ -74,8 +74,8 @@ export interface FaceoffState {
 }
 
 /** Seconds a player has to answer after buzzing in. 0 turns the clock off. */
-export const DEFAULT_FACEOFF_SECONDS = 5;
-export const FACEOFF_SECONDS_CHOICES = [0, 3, 5, 10] as const;
+export const DEFAULT_FACEOFF_SECONDS = 10;
+export const FACEOFF_SECONDS_CHOICES = [0, 5, 10, 15, 20] as const;
 
 export type GameEventType =
   | "start"
@@ -300,7 +300,7 @@ export function applyAction(
 
     case "setFaceoffTimer": {
       if (s.phase !== "lobby") return fail("Set the face-off clock before the game starts.");
-      if (!(FACEOFF_SECONDS_CHOICES as readonly number[]).includes(action.seconds)) return fail("Pick 0, 3, 5 or 10 seconds.");
+      if (!(FACEOFF_SECONDS_CHOICES as readonly number[]).includes(action.seconds)) return fail(`Pick one of: ${FACEOFF_SECONDS_CHOICES.join(", ")} seconds.`);
       s.faceoffSeconds = action.seconds;
       event("score");
       return done();

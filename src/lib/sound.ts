@@ -104,6 +104,13 @@ export function enableSound(): void {
     master = ctx.createGain();
     master.gain.value = 1;
     master.connect(glue);
+    // A touch of "studio" echo: everything also goes through a reverb, mixed
+    // in quietly, so sounds feel like they're in a big TV studio, not a box.
+    const reverb = ctx.createConvolver();
+    reverb.buffer = makeRoom(ctx, 1.8);
+    const wet = ctx.createGain();
+    wet.gain.value = 0.22;
+    master.connect(reverb).connect(wet).connect(glue);
     noise = makeNoise(ctx);
   }
   void ctx.resume();
@@ -118,6 +125,17 @@ export function disableSound(): void {
   localStorage.setItem(STORAGE_KEY, "off");
   void ctx?.suspend();
   listeners.forEach((l) => l());
+}
+
+/** A made-up room echo: stereo noise that fades away over `seconds`. */
+function makeRoom(c: AudioContext, seconds: number): AudioBuffer {
+  const length = Math.floor(c.sampleRate * seconds);
+  const buffer = c.createBuffer(2, length, c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const data = buffer.getChannelData(ch);
+    for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 3;
+  }
+  return buffer;
 }
 
 function makeNoise(c: AudioContext): AudioBuffer {
@@ -212,7 +230,7 @@ function bass(midi: number, { start = 0, duration, volume = 0.25, output }: Note
 }
 
 /** A burst of filtered noise: the raw material for drums, claps and the crowd. */
-function noiseHit({ start = 0, duration, volume = 0.3, output, type = "highpass", freq = 5000, q = 1 }: NoteOptions & { type?: BiquadFilterType; freq?: number; q?: number }) {
+function noiseHit({ start = 0, duration, volume = 0.3, output, type = "highpass", freq = 5000, q = 1, pan = 0 }: NoteOptions & { type?: BiquadFilterType; freq?: number; q?: number; pan?: number }) {
   const c = ready();
   if (!c || !noise) return;
   const t0 = c.currentTime + start;
@@ -226,7 +244,15 @@ function noiseHit({ start = 0, duration, volume = 0.3, output, type = "highpass"
   gain.gain.setValueAtTime(0.0001, t0);
   gain.gain.exponentialRampToValueAtTime(volume, t0 + 0.004);
   gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
-  src.connect(filter).connect(gain).connect(output ?? master!);
+  let out: AudioNode = gain;
+  if (pan !== 0) {
+    // Spread sounds left and right (e.g. a crowd clapping all around you).
+    const panner = c.createStereoPanner();
+    panner.pan.value = pan;
+    out = gain.connect(panner);
+  }
+  src.connect(filter).connect(gain);
+  out.connect(output ?? master!);
   // Start at a random spot in the noise so repeated hits don't sound identical.
   src.start(t0, Math.random() * 0.5);
   src.stop(t0 + duration + 0.02);
@@ -247,6 +273,35 @@ function crash(start: number, volume = 0.12, output?: AudioNode) {
 }
 
 /** A bell: a few pure tones at bell-like ratios. */
+/**
+ * The answer-reveal chime: an "FM" bell. One tone wobbles the pitch of
+ * another very fast, which makes the bright, metallic ring of a game-show
+ * board. The wobble fades, so the ring settles into a clean tone.
+ */
+function chime(midi: number, start = 0, volume = 0.3) {
+  const c = ready();
+  if (!c) return;
+  const t0 = c.currentTime + start;
+  const f = noteToHz(midi);
+  const carrier = c.createOscillator();
+  const modulator = c.createOscillator();
+  const depth = c.createGain();
+  const gain = c.createGain();
+  carrier.frequency.value = f;
+  modulator.frequency.value = f * 3.5;
+  depth.gain.setValueAtTime(f * 2.5, t0);
+  depth.gain.exponentialRampToValueAtTime(f * 0.05, t0 + 0.6);
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(volume, t0 + 0.005);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.6);
+  modulator.connect(depth).connect(carrier.frequency);
+  carrier.connect(gain).connect(master!);
+  for (const osc of [carrier, modulator]) {
+    osc.start(t0);
+    osc.stop(t0 + 1.7);
+  }
+}
+
 function bell(midi: number, start = 0, volume = 0.3) {
   const f = noteToHz(midi);
   tone({ freq: f, start, duration: 1.4, wave: "sine", volume });
@@ -273,6 +328,7 @@ export function playApplause(seconds = 2.5, intensity = 1) {
       type: "bandpass",
       freq: 900 + Math.random() * 1800,
       q: 1.2,
+      pan: Math.random() * 1.6 - 0.8,
     });
   }
   // A soft "room" wash underneath.
@@ -317,17 +373,17 @@ export function playOoh() {
 
 // ---------- sound effects ----------
 
-/** Answer revealed: a bright two-note bell, with a little applause. */
-export function playDing() {
-  bell(88); // E6
-  bell(95, 0.09, 0.25); // B6
-  playApplause(1.4, 0.55);
+/** Answer revealed: a bright game-show chime, with applause (unless `applause` is false). */
+export function playDing(applause = true) {
+  chime(84, 0, 0.32); // C6
+  bell(91, 0.1, 0.18); // G6 on top
+  if (applause) playApplause(1.8, 0.75);
 }
 
 /** The #1 answer: the bell plus a short brass hit and bigger applause. */
 export function playTopAnswer() {
-  bell(88);
-  bell(95, 0.09, 0.25);
+  chime(84, 0, 0.32);
+  bell(91, 0.1, 0.18);
   stab([72, 76, 79, 84], { start: 0.2, duration: 0.14, volume: 0.16 });
   stab([74, 77, 81, 86], { start: 0.38, duration: 0.5, volume: 0.16 });
   crash(0.38, 0.08);
@@ -336,9 +392,9 @@ export function playTopAnswer() {
 
 /** Wrong answer: a low, harsh, slightly out-of-tune buzzer. */
 export function playStrike() {
-  tone({ freq: 110, duration: 0.9, wave: "sawtooth", volume: 0.22 });
-  tone({ freq: 116.5, duration: 0.9, wave: "square", volume: 0.16 });
-  tone({ freq: 55, duration: 0.9, wave: "square", volume: 0.14 });
+  tone({ freq: 110, duration: 1.1, wave: "sawtooth", volume: 0.26 });
+  tone({ freq: 116.5, duration: 1.1, wave: "square", volume: 0.2 });
+  tone({ freq: 55, duration: 1.1, wave: "square", volume: 0.18 });
 }
 
 /** Fast Round: an answer someone already gave. Two quick beeps. */
