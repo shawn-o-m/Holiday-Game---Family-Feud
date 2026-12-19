@@ -99,6 +99,10 @@ export function registerSocketHandlers(io: GameServer, store: RoomStore = new Ro
   // A socket only belongs to one room. Leave the old one before joining a new one.
   const enterRoom = (socket: GameSocket, code: string, data: SocketData) => {
     if (socket.data.code) {
+      if (socket.data.role === "board") {
+        store.setBoard(socket.data.code, socket.id, null);
+        broadcast(socket.data.code);
+      }
       socket.leave(socket.data.code);
       socket.leave(hostRoom(socket.data.code));
     }
@@ -130,9 +134,16 @@ export function registerSocketHandlers(io: GameServer, store: RoomStore = new Ro
       const room = store.findRoom(String(args?.code ?? ""));
       if (!room) return reply({ ok: false, error: "No room with that code." });
       enterRoom(socket, room.code, { code: room.code, role: "board" });
+      store.setBoard(room.code, socket.id, Boolean(args?.soundOn));
       reply({ ok: true, data: null });
-      const state = store.getState(room.code);
-      if (state) socket.emit("room:state", state);
+      broadcast(room.code);
+    });
+
+    socket.on("board:sound", (args) => {
+      const { code, role } = socket.data;
+      if (role !== "board" || !code) return;
+      store.setBoard(code, socket.id, Boolean(args?.on));
+      broadcast(code);
     });
 
     socket.on("player:join", (args, reply) => {
@@ -182,6 +193,7 @@ export function registerSocketHandlers(io: GameServer, store: RoomStore = new Ro
       if (!code) return;
       if (role === "player" && playerId) store.setPlayerConnected(code, playerId, false);
       if (role === "host") store.setHostConnected(code, false);
+      if (role === "board") store.setBoard(code, socket.id, null);
       broadcast(code);
     });
   });

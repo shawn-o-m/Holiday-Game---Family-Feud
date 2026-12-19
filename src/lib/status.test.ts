@@ -8,6 +8,7 @@ function room(overrides: Partial<RoomState["game"]>): RoomState {
   return {
     code: "GQZK",
     hostConnected: true,
+    tv: { boards: 1, soundOn: 1 },
     players: [],
     teams: { A: { name: "Team Tinsel" }, B: { name: "Team Snowflake" } },
     game: { ...publicGame(createGame(), []), ...overrides },

@@ -1,6 +1,16 @@
-// All of the game's sounds, made from scratch with the browser's built-in
-// synthesizer (the Web Audio API). No audio files means nothing to download
-// and nothing to license: every note here is original.
+// All of the game's sounds and music, made from scratch with the browser's
+// built-in synthesizer (the Web Audio API). No audio files means nothing to
+// download and nothing to license: every note here is original.
+//
+// How the "instruments" work, in short:
+// - Brass: three slightly out-of-tune sawtooth waves through a filter that
+//   opens quickly at the start of each note. That "blat" is what makes it
+//   sound like a horn section instead of a video game beep.
+// - Drums: a kick is a sine wave that drops fast in pitch; snares, hi-hats
+//   and claps are short bursts of noise through different filters.
+// - Bell: a few pure tones at bell-like ratios, fading slowly.
+// - Crowd: applause is hundreds of tiny noise "claps"; the "ooh" is several
+//   voices sliding down through vowel-shaped filters.
 //
 // Browsers only allow sound after the person taps or clicks the page, so
 // nothing plays until enableSound() is called from a tap.
@@ -11,6 +21,7 @@ const STORAGE_KEY = "hfo-sound";
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
+let noise: AudioBuffer | null = null;
 let enabled = false;
 const listeners = new Set<() => void>();
 
@@ -33,13 +44,67 @@ export function soundWasEnabled(): boolean {
   return typeof localStorage !== "undefined" && localStorage.getItem(STORAGE_KEY) === "on";
 }
 
+/**
+ * iPhones and iPads mute web sound when the ring/silent switch is on, unless
+ * the page says it is playing media. Newer Safari has a setting for that
+ * (navigator.audioSession). Older ones switch over once an <audio> element
+ * plays, so we play a tiny silent one on a loop.
+ */
+function preferMediaPlayback() {
+  const nav = navigator as Navigator & { audioSession?: { type: string } };
+  if (nav.audioSession) {
+    try {
+      nav.audioSession.type = "playback";
+    } catch {
+      // Not allowed here; the fallback below still helps.
+    }
+    return;
+  }
+  const appleTouch = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
+  if (!appleTouch) return;
+  const silent = new Audio(silentWav());
+  silent.loop = true;
+  silent.setAttribute("playsinline", "");
+  void silent.play().catch(() => {});
+}
+
+/** A tenth of a second of silence as a WAV file, built in memory. */
+function silentWav(): string {
+  const rate = 8000;
+  const samples = rate / 10;
+  const bytes = new Uint8Array(44 + samples).fill(128); // 8-bit silence is 128
+  const view = new DataView(bytes.buffer);
+  const text = (at: number, s: string) => [...s].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
+  text(0, "RIFF");
+  view.setUint32(4, 36 + samples, true);
+  text(8, "WAVEfmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // plain PCM
+  view.setUint16(22, 1, true); // mono
+  view.setUint32(24, rate, true);
+  view.setUint32(28, rate, true);
+  view.setUint16(32, 1, true);
+  view.setUint16(34, 8, true);
+  text(36, "data");
+  view.setUint32(40, samples, true);
+  return `data:audio/wav;base64,${btoa(String.fromCharCode(...bytes))}`;
+}
+
 /** Call from a tap or click. Creates the audio engine if needed. */
 export function enableSound(): void {
   if (!ctx) {
+    preferMediaPlayback();
     ctx = new AudioContext();
+    // A compressor at the end glues everything together and stops loud
+    // moments (fanfare + applause + music) from distorting.
+    const glue = ctx.createDynamicsCompressor();
+    glue.threshold.value = -14;
+    glue.ratio.value = 4;
+    glue.connect(ctx.destination);
     master = ctx.createGain();
-    master.gain.value = 0.9;
-    master.connect(ctx.destination);
+    master.gain.value = 1;
+    master.connect(glue);
+    noise = makeNoise(ctx);
   }
   void ctx.resume();
   enabled = true;
@@ -48,32 +113,39 @@ export function enableSound(): void {
 }
 
 export function disableSound(): void {
-  stopTheme();
+  stopMusic();
   enabled = false;
   localStorage.setItem(STORAGE_KEY, "off");
   void ctx?.suspend();
   listeners.forEach((l) => l());
 }
 
-// ---------- the basic building block: one note ----------
+function makeNoise(c: AudioContext): AudioBuffer {
+  const buffer = c.createBuffer(1, c.sampleRate, c.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  return buffer;
+}
 
-interface ToneOptions {
-  freq: number;
+const ready = () => (ctx && master && enabled ? ctx : null);
+
+// ---------- instruments ----------
+
+interface NoteOptions {
   /** Seconds from now. */
   start?: number;
   duration: number;
-  wave?: Wave;
   volume?: number;
-  /** Slide to this frequency over the note (for sweeps). */
-  slideTo?: number;
   output?: AudioNode;
 }
 
-function tone({ freq, start = 0, duration, wave = "triangle", volume = 0.3, slideTo, output }: ToneOptions) {
-  if (!ctx || !master || !enabled) return null;
-  const t0 = ctx.currentTime + start;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
+/** A plain tone. Used for beeps and buzzers. */
+function tone({ freq, wave = "triangle", slideTo, start = 0, duration, volume = 0.3, output }: NoteOptions & { freq: number; wave?: Wave; slideTo?: number }) {
+  const c = ready();
+  if (!c) return;
+  const t0 = c.currentTime + start;
+  const osc = c.createOscillator();
+  const gain = c.createGain();
   osc.type = wave;
   osc.frequency.setValueAtTime(freq, t0);
   if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + duration);
@@ -81,102 +153,331 @@ function tone({ freq, start = 0, duration, wave = "triangle", volume = 0.3, slid
   gain.gain.setValueAtTime(0.0001, t0);
   gain.gain.exponentialRampToValueAtTime(volume, t0 + 0.01);
   gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
-  osc.connect(gain).connect(output ?? master);
+  osc.connect(gain).connect(output ?? master!);
   osc.start(t0);
   osc.stop(t0 + duration + 0.05);
-  return osc;
 }
 
-const notes = (list: [number, number][], step: number, opts: Omit<ToneOptions, "freq" | "duration">) =>
-  list.forEach(([midi, beats], i) => {
-    const offset = list.slice(0, i).reduce((sum, [, b]) => sum + b, 0);
-    tone({ ...opts, freq: noteToHz(midi), start: (opts.start ?? 0) + offset * step, duration: beats * step * 0.95 });
-  });
+/** One brass note: detuned saws through a filter that "blats" open. */
+function brass(midi: number, { start = 0, duration, volume = 0.12, output }: NoteOptions) {
+  const c = ready();
+  if (!c) return;
+  const t0 = c.currentTime + start;
+  const freq = noteToHz(midi);
+  const filter = c.createBiquadFilter();
+  filter.type = "lowpass";
+  filter.Q.value = 2;
+  filter.frequency.setValueAtTime(freq * 1.2, t0);
+  filter.frequency.exponentialRampToValueAtTime(Math.min(freq * 7, 12000), t0 + 0.05);
+  filter.frequency.exponentialRampToValueAtTime(Math.min(freq * 3.5, 9000), t0 + 0.25);
+  const gain = c.createGain();
+  const end = t0 + Math.max(duration, 0.08);
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(volume, t0 + 0.025);
+  gain.gain.setValueAtTime(volume * 0.85, Math.max(t0 + 0.03, end - 0.06));
+  gain.gain.exponentialRampToValueAtTime(0.0001, end + 0.08);
+  filter.connect(gain).connect(output ?? master!);
+  for (const cents of [-9, 0, 9]) {
+    const osc = c.createOscillator();
+    osc.type = "sawtooth";
+    osc.frequency.value = freq;
+    osc.detune.value = cents;
+    osc.connect(filter);
+    osc.start(t0);
+    osc.stop(end + 0.1);
+  }
+}
+
+/** A short chord of brass notes. */
+const stab = (chord: number[], opts: NoteOptions) => chord.forEach((m) => brass(m, { ...opts, volume: (opts.volume ?? 0.1) / 1.6 }));
+
+/** Bass: a round sawtooth through a low filter. */
+function bass(midi: number, { start = 0, duration, volume = 0.25, output }: NoteOptions) {
+  const c = ready();
+  if (!c) return;
+  const t0 = c.currentTime + start;
+  const filter = c.createBiquadFilter();
+  filter.type = "lowpass";
+  filter.frequency.value = 600;
+  const gain = c.createGain();
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(volume, t0 + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+  const osc = c.createOscillator();
+  osc.type = "sawtooth";
+  osc.frequency.value = noteToHz(midi);
+  osc.connect(filter).connect(gain).connect(output ?? master!);
+  osc.start(t0);
+  osc.stop(t0 + duration + 0.05);
+}
+
+/** A burst of filtered noise: the raw material for drums, claps and the crowd. */
+function noiseHit({ start = 0, duration, volume = 0.3, output, type = "highpass", freq = 5000, q = 1 }: NoteOptions & { type?: BiquadFilterType; freq?: number; q?: number }) {
+  const c = ready();
+  if (!c || !noise) return;
+  const t0 = c.currentTime + start;
+  const src = c.createBufferSource();
+  src.buffer = noise;
+  const filter = c.createBiquadFilter();
+  filter.type = type;
+  filter.frequency.value = freq;
+  filter.Q.value = q;
+  const gain = c.createGain();
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(volume, t0 + 0.004);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+  src.connect(filter).connect(gain).connect(output ?? master!);
+  // Start at a random spot in the noise so repeated hits don't sound identical.
+  src.start(t0, Math.random() * 0.5);
+  src.stop(t0 + duration + 0.02);
+}
+
+function kick(start: number, volume = 0.5, output?: AudioNode) {
+  tone({ freq: 140, slideTo: 45, start, duration: 0.22, wave: "sine", volume, output });
+}
+function snare(start: number, volume = 0.22, output?: AudioNode) {
+  noiseHit({ start, duration: 0.16, volume, output, type: "bandpass", freq: 2200, q: 0.7 });
+  tone({ freq: 190, slideTo: 150, start, duration: 0.08, wave: "triangle", volume: volume * 0.7, output });
+}
+function hat(start: number, volume = 0.06, output?: AudioNode, open = false) {
+  noiseHit({ start, duration: open ? 0.25 : 0.05, volume, output, type: "highpass", freq: 7500 });
+}
+function crash(start: number, volume = 0.12, output?: AudioNode) {
+  noiseHit({ start, duration: 1.6, volume, output, type: "highpass", freq: 4500, q: 0.5 });
+}
+
+/** A bell: a few pure tones at bell-like ratios. */
+function bell(midi: number, start = 0, volume = 0.3) {
+  const f = noteToHz(midi);
+  tone({ freq: f, start, duration: 1.4, wave: "sine", volume });
+  tone({ freq: f * 2, start, duration: 0.9, wave: "sine", volume: volume * 0.35 });
+  tone({ freq: f * 2.76, start, duration: 0.5, wave: "sine", volume: volume * 0.12 });
+  tone({ freq: f * 4.07, start, duration: 0.25, wave: "sine", volume: volume * 0.06 });
+}
+
+// ---------- crowd ----------
+
+/** Applause: many tiny claps, thick at first and then thinning out. */
+export function playApplause(seconds = 2.5, intensity = 1) {
+  const c = ready();
+  if (!c) return;
+  const claps = Math.round(90 * seconds * intensity);
+  for (let i = 0; i < claps; i++) {
+    // Squaring a random number bunches the claps toward the start.
+    const at = seconds * Math.random() ** 1.6;
+    const fade = 1 - at / seconds;
+    noiseHit({
+      start: at,
+      duration: 0.02 + Math.random() * 0.03,
+      volume: (0.09 + Math.random() * 0.12) * fade * intensity,
+      type: "bandpass",
+      freq: 900 + Math.random() * 1800,
+      q: 1.2,
+    });
+  }
+  // A soft "room" wash underneath.
+  noiseHit({ duration: seconds, volume: 0.06 * intensity, type: "bandpass", freq: 1400, q: 0.4 });
+}
+
+/** The crowd's "ooooh" when things go wrong. */
+export function playOoh() {
+  const c = ready();
+  if (!c || !master) return;
+  const t0 = c.currentTime;
+  const duration = 1.4;
+  const out = c.createGain();
+  out.gain.setValueAtTime(0.0001, t0);
+  out.gain.exponentialRampToValueAtTime(0.5, t0 + 0.2);
+  out.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+  out.connect(master);
+  // An "oo" vowel is mostly two resonances, around 350 Hz and 850 Hz.
+  for (const [freq, gain] of [
+    [350, 1],
+    [850, 0.4],
+  ]) {
+    const f = c.createBiquadFilter();
+    f.type = "bandpass";
+    f.frequency.value = freq;
+    f.Q.value = 6;
+    const g = c.createGain();
+    g.gain.value = gain;
+    f.connect(g).connect(out);
+    for (let v = 0; v < 6; v++) {
+      const pitch = 150 + v * 22 + Math.random() * 15;
+      const osc = c.createOscillator();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(pitch * 1.06, t0);
+      osc.frequency.exponentialRampToValueAtTime(pitch * 0.82, t0 + duration);
+      osc.connect(f);
+      osc.start(t0 + Math.random() * 0.06);
+      osc.stop(t0 + duration + 0.05);
+    }
+  }
+}
 
 // ---------- sound effects ----------
 
-/** Answer revealed: a bright two-note bell. */
+/** Answer revealed: a bright two-note bell, with a little applause. */
 export function playDing() {
-  tone({ freq: noteToHz(88), duration: 0.9, wave: "sine", volume: 0.35 }); // E6
-  tone({ freq: noteToHz(95), start: 0.08, duration: 1.1, wave: "sine", volume: 0.3 }); // B6
-  tone({ freq: noteToHz(100), start: 0.08, duration: 0.5, wave: "triangle", volume: 0.08 });
+  bell(88); // E6
+  bell(95, 0.09, 0.25); // B6
+  playApplause(1.4, 0.55);
+}
+
+/** The #1 answer: the bell plus a short brass hit and bigger applause. */
+export function playTopAnswer() {
+  bell(88);
+  bell(95, 0.09, 0.25);
+  stab([72, 76, 79, 84], { start: 0.2, duration: 0.14, volume: 0.16 });
+  stab([74, 77, 81, 86], { start: 0.38, duration: 0.5, volume: 0.16 });
+  crash(0.38, 0.08);
+  playApplause(2.6, 1);
 }
 
 /** Wrong answer: a low, harsh, slightly out-of-tune buzzer. */
 export function playStrike() {
-  tone({ freq: 98, duration: 0.85, wave: "sawtooth", volume: 0.25 });
-  tone({ freq: 104, duration: 0.85, wave: "square", volume: 0.18 });
-  tone({ freq: 49, duration: 0.85, wave: "square", volume: 0.15 });
+  tone({ freq: 110, duration: 0.9, wave: "sawtooth", volume: 0.22 });
+  tone({ freq: 116.5, duration: 0.9, wave: "square", volume: 0.16 });
+  tone({ freq: 55, duration: 0.9, wave: "square", volume: 0.14 });
+}
+
+/** Fast Round: an answer someone already gave. Two quick beeps. */
+export function playDuplicate() {
+  tone({ freq: 1046, duration: 0.13, wave: "square", volume: 0.12 });
+  tone({ freq: 1046, start: 0.2, duration: 0.13, wave: "square", volume: 0.12 });
 }
 
 /** Someone buzzed in: a quick rising zap. */
 export function playBuzzIn() {
-  tone({ freq: 300, slideTo: 900, duration: 0.18, wave: "square", volume: 0.3 });
-  tone({ freq: 900, start: 0.18, duration: 0.25, wave: "square", volume: 0.25 });
+  tone({ freq: 300, slideTo: 900, duration: 0.18, wave: "square", volume: 0.25 });
+  tone({ freq: 900, start: 0.18, duration: 0.25, wave: "square", volume: 0.2 });
 }
 
-/** New round: a short rising sting. */
+/** Between rounds: a drum fill into two big brass hits. */
 export function playRoundStart() {
-  notes(
-    [
-      [67, 1],
-      [72, 1],
-      [76, 1],
-      [79, 3],
-    ],
-    0.09,
-    { wave: "square", volume: 0.2 },
-  );
+  const s = 0.075;
+  for (let i = 0; i < 6; i++) snare(i * s, 0.08 + i * 0.03);
+  kick(6 * s);
+  stab([67, 71, 74, 79], { start: 6 * s, duration: 0.16, volume: 0.18 });
+  kick(8 * s);
+  crash(8 * s);
+  stab([72, 76, 79, 84], { start: 8 * s, duration: 0.9, volume: 0.2 });
+  bass(36, { start: 8 * s, duration: 0.9 });
 }
 
-/** A team wins the round. */
+/** A team wins the round: brass fanfare, drums and applause. */
 export function playFanfare() {
   const step = 0.11;
-  notes(
-    [
-      [72, 1],
-      [76, 1],
-      [79, 1],
-      [84, 2],
-      [79, 1],
-      [84, 4],
-    ],
-    step,
-    { wave: "square", volume: 0.13 },
-  );
-  notes(
-    [
-      [48, 6],
-      [55, 4],
-    ],
-    step,
-    { wave: "triangle", volume: 0.2 },
-  );
+  const line: [number, number][] = [
+    [72, 1],
+    [76, 1],
+    [79, 1],
+    [84, 2],
+    [79, 1],
+    [84, 4],
+  ];
+  let at = 0;
+  for (const [midi, beats] of line) {
+    brass(midi, { start: at, duration: beats * step * 0.9, volume: 0.14 });
+    brass(midi - 12, { start: at, duration: beats * step * 0.9, volume: 0.07 });
+    at += beats * step;
+  }
+  stab([60, 64, 67], { start: 5 * step, duration: 5 * step, volume: 0.14 });
+  bass(36, { start: 0, duration: 5 * step });
+  bass(43, { start: 5 * step, duration: 5 * step });
+  kick(0);
+  kick(5 * step);
+  crash(5 * step);
+  playApplause(3.2, 1);
 }
 
 /** The game is over: a longer, bigger fanfare. */
 export function playGameOver() {
   playFanfare();
   const later = 1.3;
-  notes(
-    [
-      [77, 1],
-      [81, 1],
-      [84, 1],
-      [89, 2],
-      [88, 1],
-      [84, 6],
-    ],
-    0.12,
-    { wave: "square", volume: 0.13, start: later },
-  );
-  notes([[53, 4], [48, 8]], 0.12, { wave: "triangle", volume: 0.2, start: later });
+  const step = 0.12;
+  const line: [number, number][] = [
+    [77, 1],
+    [81, 1],
+    [84, 1],
+    [89, 2],
+    [88, 1],
+    [84, 6],
+  ];
+  let at = later;
+  for (const [midi, beats] of line) {
+    brass(midi, { start: at, duration: beats * step * 0.9, volume: 0.14 });
+    at += beats * step;
+  }
+  stab([65, 69, 72], { start: later, duration: 5 * step, volume: 0.12 });
+  stab([60, 64, 67, 72], { start: later + 6 * step, duration: 6 * step, volume: 0.14 });
+  kick(later + 6 * step);
+  crash(later + 6 * step);
+  playApplause(4, 1.2);
 }
 
-// ---------- theme music ----------
-// An original, bouncy 8-bar tune in C major. Each entry is [MIDI note, eighth notes].
-// 0 means a rest.
+// ---------- music ----------
+// Music plays on its own volume control, one piece at a time. Starting a new
+// piece fades out the old one.
 
+export type MusicKind = "theme" | "intro" | "winner" | "clock";
+
+let music: { kind: MusicKind; gain: GainNode; timer?: ReturnType<typeof setTimeout> } | null = null;
+
+export function currentMusic(): MusicKind | null {
+  return music?.kind ?? null;
+}
+
+export function stopMusic() {
+  if (!music) return;
+  clearTimeout(music.timer);
+  if (ctx) {
+    // Fade out instead of cutting off mid-note.
+    const g = music.gain;
+    g.gain.setTargetAtTime(0, ctx.currentTime, 0.2);
+    setTimeout(() => g.disconnect(), 1500);
+  }
+  music = null;
+}
+
+/** Starts a piece of music. Does nothing if that piece is already playing. */
+export function playMusic(kind: MusicKind, options: { endsAt?: number } = {}) {
+  const c = ready();
+  if (!c || !master || music?.kind === kind) return;
+  stopMusic();
+  const gain = c.createGain();
+  gain.gain.value = 1.2;
+  gain.connect(master);
+  music = { kind, gain };
+  const me = music;
+  const startAt = c.currentTime + 0.08;
+  if (kind === "clock") {
+    scheduleClock(gain, startAt, options.endsAt ?? Date.now() + 20000);
+    return;
+  }
+  const transpose = kind === "winner" ? 5 : 0;
+  // Loop the theme: queue each loop shortly before the last one ends.
+  // Timers in JavaScript can run late, so the notes themselves are timed on
+  // the audio clock, which never drifts.
+  let nextLoopAt = startAt;
+  let loops = 0;
+  const loop = () => {
+    if (music !== me) return;
+    scheduleThemeLoop(gain, nextLoopAt - c.currentTime, transpose, loops === 0);
+    nextLoopAt += THEME_LOOP_SECONDS;
+    loops += 1;
+    // The intro plays the tune twice, then lets the game take over.
+    if (kind === "intro" && loops >= 2) {
+      me.timer = setTimeout(() => music === me && stopMusic(), (nextLoopAt - c.currentTime - 0.2) * 1000);
+      return;
+    }
+    me.timer = setTimeout(loop, (nextLoopAt - c.currentTime - 0.4) * 1000);
+  };
+  loop();
+}
+
+// The theme: an original, bouncy tune in C major, 4 bars long.
+// Each entry is [MIDI note, eighth notes]. 0 means a rest.
 const MELODY: [number, number][] = [
   [72, 1], [76, 1], [79, 1], [76, 1], [77, 1], [81, 1], [84, 2],
   [83, 1], [79, 1], [76, 1], [79, 1], [74, 2], [67, 2],
@@ -191,55 +492,67 @@ const BASS: [number, number][] = [
   [55, 2], [55, 2], [48, 4],
 ];
 
+/** One chord per half bar, played as off-beat brass stabs. */
+const CHORDS: number[][] = [
+  [64, 67, 72], [65, 69, 72], [64, 67, 72], [62, 67, 71],
+  [64, 67, 72], [65, 69, 72], [62, 67, 71], [64, 67, 72],
+];
+
 const EIGHTH = 60 / 152 / 2; // 152 beats per minute
-const LOOP_SECONDS = MELODY.reduce((sum, [, beats]) => sum + beats, 0) * EIGHTH;
+export const THEME_LOOP_SECONDS = MELODY.reduce((sum, [, beats]) => sum + beats, 0) * EIGHTH;
 
-let themeGain: GainNode | null = null;
-let themeTimer: ReturnType<typeof setTimeout> | null = null;
-/** When the next loop should start, on the audio clock (which never drifts). */
-let nextLoopAt = 0;
-
-function scheduleThemeLoop() {
-  if (!ctx || !themeGain) return;
-  const startIn = Math.max(0, nextLoopAt - ctx.currentTime);
-  const play = (part: [number, number][], wave: Wave, volume: number) => {
-    let offset = startIn;
-    for (const [midi, beats] of part) {
-      if (midi > 0) {
-        tone({ freq: noteToHz(midi), start: offset, duration: beats * EIGHTH * 0.9, wave, volume, output: themeGain! });
-      }
-      offset += beats * EIGHTH;
+function scheduleThemeLoop(out: GainNode, startIn: number, transpose: number, first: boolean) {
+  const at = (eighths: number) => startIn + eighths * EIGHTH;
+  let offset = 0;
+  for (const [midi, beats] of MELODY) {
+    if (midi > 0) {
+      brass(midi + transpose, { start: at(offset), duration: beats * EIGHTH * 0.85, volume: 0.17, output: out });
+      brass(midi + transpose - 12, { start: at(offset), duration: beats * EIGHTH * 0.85, volume: 0.08, output: out });
     }
-  };
-  play(MELODY, "square", 0.14);
-  play(BASS, "triangle", 0.22);
-  // Queue the next loop shortly before this one ends. Timers in JavaScript
-  // can run late, so the notes themselves are timed on the audio clock.
-  nextLoopAt += LOOP_SECONDS;
-  themeTimer = setTimeout(scheduleThemeLoop, (nextLoopAt - ctx.currentTime - 0.3) * 1000);
-}
-
-export function isThemePlaying(): boolean {
-  return themeGain !== null;
-}
-
-export function playTheme() {
-  if (!ctx || !master || !enabled || themeGain) return;
-  themeGain = ctx.createGain();
-  themeGain.gain.value = 0.6;
-  themeGain.connect(master);
-  nextLoopAt = ctx.currentTime + 0.05;
-  scheduleThemeLoop();
-}
-
-export function stopTheme() {
-  if (themeTimer) clearTimeout(themeTimer);
-  themeTimer = null;
-  if (themeGain && ctx) {
-    // Fade out instead of cutting off mid-note.
-    const g = themeGain;
-    g.gain.setTargetAtTime(0, ctx.currentTime, 0.15);
-    setTimeout(() => g.disconnect(), 1000);
+    offset += beats;
   }
-  themeGain = null;
+  offset = 0;
+  for (const [midi, beats] of BASS) {
+    bass(midi + transpose, { start: at(offset), duration: beats * EIGHTH * 0.9, volume: 0.28, output: out });
+    offset += beats;
+  }
+  CHORDS.forEach((chord, half) => {
+    const notes = chord.map((m) => m + transpose - 12);
+    stab(notes, { start: at(half * 4 + 1), duration: EIGHTH * 0.5, volume: 0.09, output: out });
+    stab(notes, { start: at(half * 4 + 3), duration: EIGHTH * 0.5, volume: 0.09, output: out });
+  });
+  for (let e = 0; e < 32; e++) {
+    if (e % 4 === 0) kick(at(e), 0.45, out);
+    if (e % 4 === 2) snare(at(e), 0.16, out);
+    hat(at(e), e % 2 ? 0.035 : 0.055, out);
+  }
+  if (first) crash(at(0), 0.1, out);
+}
+
+/**
+ * Fast Round clock music: a tense pulse with a ticking clock that runs until
+ * `endsAt` (a Date.now() time), and ticks twice as fast in the last 5 seconds.
+ */
+function scheduleClock(out: GainNode, startAt: number, endsAt: number) {
+  const c = ctx!;
+  const total = Math.max(0, (endsAt - Date.now()) / 1000);
+  const startIn = startAt - c.currentTime;
+  const beat = 60 / 120;
+  const pulse = [36, 36, 39, 36, 41, 36, 39, 38];
+  let t = 0;
+  let i = 0;
+  while (t < total - 0.05) {
+    const left = total - t;
+    const hurry = left <= 5;
+    const step = hurry ? beat / 4 : beat / 2;
+    // Tick-tock: a woodblock-like click, high then low.
+    tone({ freq: i % 2 ? 1500 : 2000, start: startIn + t, duration: 0.05, wave: "square", volume: hurry ? 0.07 : 0.05, output: out });
+    if (i % 2 === 0) {
+      const b = Math.floor(i / 2);
+      if (!hurry && b % 2 === 0) bass(pulse[(b / 2) % pulse.length], { start: startIn + t, duration: beat * 0.9, volume: 0.22, output: out });
+      if (hurry && b % 2 === 0) kick(startIn + t, 0.35, out);
+    }
+    t += step;
+    i += 1;
+  }
 }

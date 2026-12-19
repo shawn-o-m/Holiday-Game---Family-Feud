@@ -1621,3 +1621,71 @@ html:has(.board) {
   padding: 0.4rem 0.8rem;
   font-size: 0.9rem;
 }
+
+/* ---------- "Tap to start the show" on the TV ---------- */
+
+.start-show {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  background: radial-gradient(circle at center, var(--bg-accent), var(--bg) 75%);
+}
+
+.start-show-tap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  padding: 3rem 4rem;
+  border: 4px solid var(--gold);
+  border-radius: 2rem;
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--text);
+  cursor: pointer;
+  animation: pulse 2s ease-in-out infinite;
+}
+
+.start-show-title {
+  font-size: clamp(2.5rem, 8vw, 6rem);
+  font-weight: 900;
+  color: var(--gold);
+  text-shadow: 0 6px 40px rgba(245, 197, 66, 0.5);
+}
+
+.start-show-cta {
+  font-size: clamp(1.5rem, 4vw, 3rem);
+  font-weight: 800;
+}
+
+.link-button {
+  background: none;
+  border: none;
+  color: var(--muted);
+  text-decoration: underline;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+/* ---------- host: is the TV ready? ---------- */
+
+.tv-status {
+  padding: 0.6rem 1rem;
+  border-radius: 0.75rem;
+  font-weight: 700;
+  margin: 0.5rem 0;
+}
+
+.tv-status.warn {
+  background: rgba(255, 107, 107, 0.15);
+  border: 2px solid var(--red);
+}
+
+.tv-status.good {
+  color: var(--green);
+  font-weight: 600;
+}

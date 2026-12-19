@@ -15,6 +15,7 @@ import { useRevealBeat } from "@/components/useRevealBeat";
 import { TeamColumns } from "@/components/TeamColumns";
 import type { RoomState } from "@/lib/protocol";
 import { getSocket } from "@/lib/socket";
+import { enableSound, isSoundEnabled } from "@/lib/sound";
 
 export function BoardScreen({ code }: { code: string }) {
   const [state, setState] = useState<RoomState | null>(null);
@@ -34,7 +35,7 @@ export function BoardScreen({ code }: { code: string }) {
   useEffect(() => {
     const socket = getSocket();
     const onConnect = async () => {
-      const result = await socket.emitWithAck("board:watch", { code });
+      const result = await socket.emitWithAck("board:watch", { code, soundOn: isSoundEnabled() });
       setError(result.ok ? null : result.error);
     };
     const onClosed = () => setError("This room has closed. Start a new one from the host screen.");
@@ -48,6 +49,25 @@ export function BoardScreen({ code }: { code: string }) {
       socket.off("room:closed", onClosed);
     };
   }, [code]);
+
+  // Tell the server whether this TV's sound is on, so the host can be warned.
+  useEffect(() => {
+    getSocket().emit("board:sound", { on: soundOn });
+  }, [soundOn]);
+
+  // The "tap to start the show" screen: one tap turns on sound and full screen.
+  const [started, setStarted] = useState(false);
+  const startScreen =
+    !started && !soundOn ? (
+      <StartShow
+        onStart={() => {
+          enableSound();
+          document.documentElement.requestFullscreen?.().catch(() => {});
+          setStarted(true);
+        }}
+        onSkip={() => setStarted(true)}
+      />
+    ) : null;
 
   if (error) return <main className="screen board"><p className="error">{error}</p></main>;
   if (!state) return <main className="screen board"><p className="hint">Loading board…</p></main>;
@@ -77,6 +97,7 @@ export function BoardScreen({ code }: { code: string }) {
         {celebrate && (
           <Confetti key={game.lastEvent.seq} delay={beat?.seq === game.lastEvent.seq ? BEAT_MS / 1000 : 0} />
         )}
+        {startScreen}
         <p className="corner-code">
           Join: {host}/play · <strong>{state.code}</strong>
         </p>
@@ -103,10 +124,27 @@ export function BoardScreen({ code }: { code: string }) {
         </div>
       </div>
       <TeamColumns state={state} size="large" />
+      {startScreen}
       {!state.hostConnected && <p className="hint">Waiting for the host to reconnect…</p>}
       <p className="hint tv-help-link">
         Not on the TV yet? <Link href="/tv">How to put this on your TV</Link>
       </p>
     </main>
+  );
+}
+
+/** Covers the TV until someone taps it, because browsers only allow sound after a tap. */
+function StartShow({ onStart, onSkip }: { onStart: () => void; onSkip: () => void }) {
+  return (
+    <div className="start-show" role="dialog" aria-label="Start the show">
+      <button className="start-show-tap" onClick={onStart} autoFocus>
+        <span className="start-show-title">Holiday Face-Off</span>
+        <span className="start-show-cta">🔊 Tap to start the show</span>
+        <span className="hint">Turns on the music and sound, and goes full screen</span>
+      </button>
+      <button className="link-button" onClick={onSkip}>
+        Continue without sound
+      </button>
+    </div>
   );
 }

@@ -101,6 +101,7 @@ export default function HostPage() {
           </Link>
         </p>
       )}
+      <TvStatus state={state} />
       <HostControls state={state} question={question} fastView={fastView} />
 
       <button className="button button-secondary small" onClick={startNewRoom}>
@@ -108,4 +109,22 @@ export default function HostPage() {
       </button>
     </main>
   );
+}
+
+/** Tells the host if the TV board isn't open, or is open with its sound off. */
+function TvStatus({ state }: { state: RoomState }) {
+  const { boards, soundOn } = state.tv;
+  if (boards === 0) {
+    return state.game.phase === "lobby" ? null : (
+      <p className="tv-status warn" role="status">📺 The TV board isn&apos;t open. Open it with the link above.</p>
+    );
+  }
+  if (soundOn === 0) {
+    return (
+      <p className="tv-status warn" role="status">
+        🔇 The TV&apos;s sound is off. Tap &quot;Tap to start the show&quot; on the TV screen.
+      </p>
+    );
+  }
+  return <p className="tv-status good">📺 TV is on, with sound 🔊</p>;
 }

@@ -1,0 +1,16 @@
+// Which music the TV should be playing right now. A plain function so it's
+// easy to test; useBoardSounds turns the answer into sound.
+//
+// The intro music isn't here: it's a one-off that starts with round 1.
+import type { PublicGameState } from "./protocol";
+
+export type MusicChoice = { kind: "theme" } | { kind: "winner" } | { kind: "clock"; endsAt: number } | null;
+
+export function musicFor(game: PublicGameState): MusicChoice {
+  if (game.phase === "lobby") return { kind: "theme" };
+  if (game.phase === "gameOver") return { kind: "winner" };
+  if (game.phase === "fastRound" && game.fast?.stage === "answering" && game.fast.clockEndsAt) {
+    return { kind: "clock", endsAt: game.fast.clockEndsAt };
+  }
+  return null;
+}

@@ -61,6 +61,8 @@ export interface RoomState {
   teams: Record<TeamId, { name: string }>;
   players: PublicPlayer[];
   hostConnected: boolean;
+  /** TV boards watching this room, and how many have their sound on. */
+  tv: { boards: number; soundOn: number };
   game: PublicGameState;
 }
 
@@ -84,7 +86,9 @@ export interface ClientToServerEvents {
     reply: (result: Result<null>) => void,
   ) => void;
   /** The TV board watches a room (read-only). */
-  "board:watch": (args: { code: string }, reply: (result: Result<null>) => void) => void;
+  "board:watch": (args: { code: string; soundOn?: boolean }, reply: (result: Result<null>) => void) => void;
+  /** A TV board says whether its sound is on, so the host can be warned if it isn't. */
+  "board:sound": (args: { on: boolean }) => void;
   /** A phone joins a room. Send the playerToken from an earlier join to rejoin as the same player. */
   "player:join": (
     args: { code: string; name: string; playerToken?: string },
