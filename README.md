@@ -13,15 +13,19 @@ families face off to guess the most popular answers to survey questions.
 
 ## Status
 
-🛠️ **Milestone 4: rooms and joining.** The host can create a room, the TV
-shows a QR code, and phones join and pick teams. Gameplay comes next. Read the
-full plan in [`docs/PLAN.md`](docs/PLAN.md).
+🎄 **Ready for game night.** Full game (face-off, play or pass, strikes,
+steals, double and triple rounds, sudden death), the Fast Round bonus game,
+TV show music and sounds, family intros, phone buzzers and cheers. Read the
+full plan in [`docs/PLAN.md`](docs/PLAN.md), and before a party run through
+[`docs/PLAYTEST.md`](docs/PLAYTEST.md).
 
 ## Play it
 
 The live app runs on [Render](https://render.com)'s free plan. The free plan
 sleeps after 15 minutes without visitors, so the first visit can take about a
-minute to wake it up. Open it a minute before game night.
+minute to wake it up. Open it 5 minutes before game night, and don't merge
+pull requests while people are playing: every deploy restarts the server and
+ends games in progress.
 
 ## Run it on your computer
 
