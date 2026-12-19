@@ -73,7 +73,7 @@ export function hostGuide(state: RoomState): HostGuide {
         ...base,
         step: "Face-off",
         instruction: game.suddenDeath
-          ? `Sudden death! ${A && B ? `${A} vs ${B}: ` : ""}read the question. The better face-off answer wins the whole game.`
+          ? `Sudden death! ${A && B ? `${A} vs ${B}: ` : ""}read the question. Only the #1 answer is on the board: whoever says it wins the game.`
           : `${A && B ? `${A} vs ${B}: ` : ""}read the question out loud. The first to buzz on their phone answers.`,
         answersActive: true, // the host can still reveal if players shout instead of buzzing
       };
@@ -146,7 +146,7 @@ export function hostGuide(state: RoomState): HostGuide {
           f.turn === 0
             ? `Fast Round for ${name(f.team)}. Pick the first player below. The second player should leave the room!`
             : `Bring in the second player, and pick them below.`,
-        ready: `Read each question out loud. ${player} has ${f.turn === 0 ? 20 : 25} seconds. Start the clock when you begin reading.`,
+        ready: `Read each question out loud. ${player} has ${f.turn === 0 ? 20 : 25} seconds. Read the first question, then start the clock.`,
         answering: `Tap the answer that matches what ${player} says, or "No match". Say "pass" to skip.`,
         reveal: `Reveal ${player}'s answers one at a time on the TV. Read each one out, then its points.`,
         done: f.won ? `They won with ${f.total} points!` : `They got ${f.total} of ${f.target} points.`,

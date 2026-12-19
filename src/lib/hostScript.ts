@@ -21,7 +21,7 @@ export function hostLine(state: RoomState): string | null {
     case "faceoff": {
       const { turn, winner } = game.faceoff;
       if (game.suddenDeath && !turn && !winner) {
-        return `It all comes down to this: sudden death! Only one answer each. Hands on your buzzers… ${game.prompt}`;
+        return `It all comes down to this: sudden death! Only the number one answer is on the board. Hands on your buzzers… ${game.prompt}`;
       }
       if (winner) return `${name(winner)}, you won the face-off! Will you play, or pass?`;
       if (turn) {
