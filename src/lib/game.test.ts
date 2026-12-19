@@ -324,3 +324,78 @@ describe("family questions", () => {
     expect(refused(started, { type: "useFamilyQuestions", questions: family, mode: "first" })).toMatch(/before the game/);
   });
 });
+
+describe("sudden death", () => {
+  const bank: Question[] = Array.from({ length: 8 }, (_, i) => ({
+    id: `s${i}`,
+    prompt: `Question ${i}`,
+    answers: [
+      { text: "Top", points: 40 },
+      { text: "Second", points: 30 },
+      { text: "Third", points: 20 },
+    ],
+  }));
+
+  function act(state: GameState, action: GameAction): GameState {
+    const result = applyAction(state, action, bank);
+    if (!result.ok) throw new Error(result.error);
+    return result.data;
+  }
+
+  /** Plays 4 low-scoring rounds: team A takes control and clears... nothing, B steals nothing. */
+  function afterFourQuietRounds(): GameState {
+    let s = act(createGame({ questions: bank, random: () => 0.5 }), { type: "startGame" });
+    for (let round = 1; round <= 4; round++) {
+      s = act(s, { type: "giveControl", team: "A" });
+      s = act(s, { type: "reveal", index: 2 }); // 20 points in the bank
+      s = act(s, { type: "strike" });
+      s = act(s, { type: "strike" });
+      s = act(s, { type: "strike" });
+      s = act(s, { type: "strike" }); // failed steal: A keeps the bank
+      expect(s.phase).toBe("roundOver");
+      if (round < 4) s = act(s, { type: "nextRound" });
+    }
+    return s;
+  }
+
+  it("starts after round 4 when nobody has reached the target", () => {
+    const s = act(afterFourQuietRounds(), { type: "nextRound" });
+    expect(s.phase).toBe("faceoff");
+    expect(s.round).toBe(5);
+    expect(s.suddenDeath).toBe(true);
+    expect(isGameDecided(s)).toBe(false);
+  });
+
+  it("the face-off winner wins the game, even when behind on points", () => {
+    let s = act(afterFourQuietRounds(), { type: "nextRound" });
+    expect(s.scores.A).toBeGreaterThan(0);
+    expect(s.scores.B).toBe(0);
+    s = act(s, { type: "buzz", playerId: "b1", team: "B" });
+    s = act(s, { type: "reveal", index: 1 }); // B says the #2 answer
+    expect(s.phase).toBe("faceoff");
+    s = act(s, { type: "strike" }); // A misses: B wins
+    expect(s.phase).toBe("roundOver");
+    expect(s.roundResult).toEqual({ team: "B", points: 90, stolen: false }); // 30 x3
+    expect(s.winner).toBe("B");
+    expect(isGameDecided(s)).toBe(true);
+    s = act(s, { type: "nextRound" });
+    expect(s.phase).toBe("gameOver");
+  });
+
+  it("the #1 answer wins at once, and play or pass isn't offered", () => {
+    let s = act(afterFourQuietRounds(), { type: "nextRound" });
+    s = act(s, { type: "buzz", playerId: "a1", team: "A" });
+    s = act(s, { type: "reveal", index: 0 });
+    expect(s.winner).toBe("A");
+    expect(s.roundResult?.points).toBe(120);
+    expect(applyAction(s, { type: "giveControl", team: "B" }, bank).ok).toBe(false);
+  });
+
+  it("doesn't happen when someone has already won", () => {
+    let s = afterFourQuietRounds();
+    s = act(s, { type: "adjustScore", team: "A", delta: 300 });
+    s = act(s, { type: "nextRound" });
+    expect(s.phase).toBe("gameOver");
+    expect(s.suddenDeath).toBe(false);
+  });
+});

@@ -7,6 +7,7 @@ import {
   applyAction,
   createGame,
   isGameDecided,
+  leader,
   roundMultiplier,
   type GameAction,
   type GameState,
@@ -37,6 +38,8 @@ interface Room {
   code: string;
   hostToken: string;
   hostConnected: boolean;
+  /** Each TV board watching (by connection id), and whether its sound is on. */
+  boards: Map<string, boolean>;
   teams: Record<TeamId, { name: string }>;
   players: Player[];
   game: GameState;
@@ -80,6 +83,7 @@ export class RoomStore {
       code,
       hostToken: this.makeToken(),
       hostConnected: true,
+      boards: new Map(),
       teams: { A: { name: "Team Tinsel" }, B: { name: "Team Snowflake" } },
       players: [],
       game: createGame({ questions: this.questions }),
@@ -114,6 +118,14 @@ export class RoomStore {
     if (!room) return;
     room.hostConnected = connected;
     this.touch(room);
+  }
+
+  /** A TV board starts watching, or reports its sound. `soundOn: null` means it left. */
+  setBoard(code: string, boardId: string, soundOn: boolean | null): void {
+    const room = this.rooms.get(code);
+    if (!room) return;
+    if (soundOn === null) room.boards.delete(boardId);
+    else room.boards.set(boardId, soundOn);
   }
 
   joinRoom(
@@ -243,6 +255,7 @@ export class RoomStore {
       code: room.code,
       teams: structuredClone(room.teams),
       hostConnected: room.hostConnected,
+      tv: { boards: room.boards.size, soundOn: [...room.boards.values()].filter(Boolean).length },
       players: room.players.map(({ id, name, team, connected }) => ({ id, name, team, connected })),
       game: publicGame(room.game, room.players),
     };
@@ -308,6 +321,8 @@ export function publicGame(game: GameState, players: PublicPlayer[]): PublicGame
     decided: isGameDecided(game),
     questionsLeft: game.upcoming.length,
     fast: game.fast && publicFastRound(game.fast),
+    suddenDeath: game.suddenDeath,
+    winner: game.phase === "gameOver" || game.phase === "fastRound" ? leader(game) : null,
     family: { count: game.family.questions.length, mode: game.family.mode },
     lastEvent: { ...game.lastEvent },
   };

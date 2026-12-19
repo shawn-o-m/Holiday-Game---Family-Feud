@@ -1,27 +1,56 @@
 "use client";
 
-// Plays the right sound when something happens in the game, and the theme
-// music while waiting in the lobby. Used by the TV board.
+// Plays the right sound when something happens in the game, and the music:
+// the theme in the lobby, the intro at round 1, the clock in the Fast Round
+// and the winner's theme at the end. Used by the TV board.
 import { useEffect, useRef } from "react";
 import type { RoomState } from "@/lib/protocol";
 import { BEAT_MS, type Beat } from "@/lib/revealBeat";
+import { musicFor } from "@/lib/showMusic";
 import {
+  currentMusic,
   playBuzzIn,
   playDing,
+  playDuplicate,
   playFanfare,
   playGameOver,
+  playMusic,
+  playOoh,
   playRoundStart,
   playStrike,
-  playTheme,
-  stopTheme,
+  playTopAnswer,
+  stopMusic,
 } from "@/lib/sound";
+
+/** How long the game-over fanfare plays before the winner's theme starts. */
+const WINNER_MUSIC_DELAY_MS = 3500;
 
 export function useBoardSounds(state: RoomState | null, soundOn: boolean, beat: Beat | null = null) {
   const lastSeq = useRef<number | null>(null);
   const delayed = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const event = state?.game.lastEvent;
   const phase = state?.game.phase;
+  const round = state?.game.round;
   const hasBuzz = Boolean(state?.game.buzz);
+
+  // Music. Declared before the sound effects so that, when the game starts,
+  // the lobby theme stops first and then the intro can begin.
+  const choice = state ? musicFor(state.game) : null;
+  const musicKind = choice?.kind ?? null;
+  const clockEnd = choice?.kind === "clock" ? choice.endsAt : null;
+  useEffect(() => {
+    if (!soundOn || !musicKind) {
+      // The intro is left alone: it stops by itself once round 1 is under way.
+      if (!soundOn || currentMusic() !== "intro") stopMusic();
+      return;
+    }
+    if (musicKind === "winner") {
+      stopMusic();
+      const timer = setTimeout(() => playMusic("winner"), WINNER_MUSIC_DELAY_MS);
+      return () => clearTimeout(timer);
+    }
+    playMusic(musicKind, clockEnd ? { endsAt: clockEnd } : {});
+  }, [musicKind, clockEnd, soundOn]);
 
   // Sound effects: one per new game event.
   useEffect(() => {
@@ -32,20 +61,29 @@ export function useBoardSounds(state: RoomState | null, soundOn: boolean, beat: 
     if (isNew) clearTimeout(delayed.current);
     // Skip the event that was already on screen when the board loaded.
     if (!isNew || !soundOn) return;
+    const top = event.type === "reveal" && event.index === 0;
     // During a "survey says…" beat, the sound waits for the reveal.
     if (beat?.seq === event.seq) {
       const { kind } = beat;
       const won = event.type === "award";
+      const isTop = kind === "reveal" && beat.index === 0;
+      const lostControl = kind === "strike" && phase === "steal";
       delayed.current = setTimeout(() => {
-        if (kind === "strike") return playStrike();
-        playDing();
+        if (kind === "strike") {
+          playStrike();
+          if (lostControl) delayed.current = setTimeout(playOoh, 700);
+          return;
+        }
+        if (isTop) playTopAnswer();
+        else playDing();
         if (won) delayed.current = setTimeout(playFanfare, 500);
       }, BEAT_MS);
       return;
     }
     switch (event.type) {
       case "reveal":
-        return playDing();
+        // After the round, the leftover answers just ding (no applause).
+        return top && phase !== "roundOver" ? playTopAnswer() : playDing();
       case "strike":
         return playStrike();
       case "buzz":
@@ -56,22 +94,25 @@ export function useBoardSounds(state: RoomState | null, soundOn: boolean, beat: 
       case "end":
         return playGameOver();
       case "start":
-        if (phase === "faceoff") playRoundStart();
+        if (phase !== "faceoff") return;
+        // Round 1 opens with the theme; later rounds get a short sting.
+        if (round === 1) playMusic("intro");
+        else playRoundStart();
         return;
+      case "skip":
       case "fastStart":
-      case "fastClock":
         return playRoundStart();
       case "fastReveal":
       case "fastEnd":
         return playDing();
       case "fastDuplicate":
-        return playStrike();
+        return playDuplicate();
       case "fastWin":
-        playDing();
-        setTimeout(playFanfare, 500);
+        playTopAnswer();
+        delayed.current = setTimeout(playGameOver, 600);
         return;
     }
-  }, [event, phase, hasBuzz, soundOn, beat]);
+  }, [event, phase, round, hasBuzz, soundOn, beat]);
 
   // A buzzer when a clock runs out: the face-off answer clock or the Fast Round clock.
   const clockEndsAt =
@@ -88,16 +129,10 @@ export function useBoardSounds(state: RoomState | null, soundOn: boolean, beat: 
     return () => clearTimeout(timer);
   }, [clockEndsAt, soundOn]);
 
-  // Theme music: plays in the lobby, stops once the game starts.
-  useEffect(() => {
-    if (soundOn && phase === "lobby") playTheme();
-    else stopTheme();
-  }, [soundOn, phase]);
-
   // Stop the music if the board is closed.
   useEffect(
     () => () => {
-      stopTheme();
+      stopMusic();
       clearTimeout(delayed.current);
     },
     [],

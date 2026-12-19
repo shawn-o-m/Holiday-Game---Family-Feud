@@ -1,0 +1,51 @@
+# Game night checklist
+
+A dress rehearsal before the party, and a few rules for the night itself.
+Run through it once with the real TV, the host's device and two phones.
+
+## The day before: dress rehearsal (about 20 minutes)
+
+- [ ] **Latest version is live.** The version in the bottom corner of the site
+      matches the latest merge on GitHub (`main`).
+- [ ] **TV.** Open the board on the TV (from the host screen, "open board").
+      The "Tap to start the show" screen appears. Tap it: the theme plays and
+      the board goes full screen.
+- [ ] **Host screen** says "📺 TV is on, with sound 🔊".
+- [ ] **Phones.** Two phones scan the QR code, type names and pick different teams.
+- [ ] **Start the game.** The TV introduces both families, then the Round 1 card.
+- [ ] **Face-off.** The face-off player buzzes on their phone. The TV makes the
+      buzz-in sound and the host screen says who buzzed.
+- [ ] **Answers.** Tap a correct answer: "Survey says…", then the ding and applause.
+      The #1 answer gets a bigger sting.
+- [ ] **Strikes.** Three strikes: the buzzer, a big ✕, then the "ooh" and the steal.
+- [ ] **Cheers.** A phone taps "Good answer!": it floats up on the TV with applause.
+- [ ] **Undo.** Tap Undo on the host screen: the last step is taken back.
+- [ ] **Reload.** Reload the TV page in the middle of a round. It comes back to
+      the same game (tap to start the show again for sound).
+- [ ] **iPhone on silent.** If an iPhone or iPad is the board, flip its silent
+      switch on: sound should still play.
+- [ ] **Fast Round.** Finish a game (or use the More menu to add points) and
+      play the Fast Round: clock music, duplicate "beep beep", the reveal.
+
+## On the night
+
+1. **Wake the server 5 minutes early.** The free server sleeps after 15 quiet
+   minutes, and waking it can take up to a minute. Just open the site.
+2. **No merging pull requests while the family plays.** Every merge restarts
+   the server, and games live in the server's memory, so a restart ends the
+   game in progress. Merge before or after, never during.
+3. **Volume.** Turn the TV's volume up before you start; the theme music in
+   the lobby is a good level check.
+4. **Host from a laptop?** Keyboard shortcuts: 1-8 reveal, X strike, Z undo,
+   Enter does the highlighted next step.
+
+## If something goes wrong
+
+| Problem | Fix |
+|---|---|
+| A yellow "Lost the connection" banner | Wait a few seconds; it reconnects by itself. If it doesn't, reload the page. |
+| "A new version of the game is available" | Someone merged a change. Reload the page. If the game was lost, start a new room. |
+| The TV is silent | Check the host screen's TV status. Tap the TV screen, and check the TV's own volume. |
+| A wrong answer was revealed, or the wrong team got points | Host: Undo, or More → adjust the score. |
+| A phone can't buzz | Only that round's face-off players can buzz. The TV shows who is up. |
+| The game is gone after a restart | Host: "Start a new room". Players rejoin with the new code, and you fix the scores with More → adjust score. |

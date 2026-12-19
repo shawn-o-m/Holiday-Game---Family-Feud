@@ -3,7 +3,8 @@
 // The "TV show" moments on the board: confetti, the title card and round
 // cards, and the winner screen. All are pure CSS animations keyed by the
 // game's event number, so each plays once and then gets out of the way.
-import type { RoomState } from "@/lib/protocol";
+import { useEffect, useState } from "react";
+import type { RoomState, TeamId } from "@/lib/protocol";
 import { useCountdown } from "./useCountdown";
 
 const CONFETTI_COLORS = ["#f5c542", "#e5484d", "#3e9bff", "#3ecf8e", "#ffffff"];
@@ -32,22 +33,69 @@ export function Confetti({ pieces = 80, delay = 0 }: { pieces?: number; delay?: 
 
 /** A full-screen card that fades away: the title at the start, then one per round. */
 export function RoundCard({ state }: { state: RoomState }) {
-  const { round, multiplier } = state.game;
+  const { round, multiplier, suddenDeath, slots } = state.game;
   const bonus = multiplier === 2 ? "Double points!" : multiplier === 3 ? "Triple points!" : null;
+  if (suddenDeath) {
+    return (
+      <div key={state.game.lastEvent.seq} className="round-card sudden-death" aria-live="polite">
+        <p className="round-card-round">Sudden death!</p>
+        <p className="round-card-bonus">One face-off decides the game</p>
+      </div>
+    );
+  }
   return (
     <div key={state.game.lastEvent.seq} className={`round-card ${round === 1 ? "intro" : ""}`} aria-live="polite">
       {round === 1 && <p className="round-card-title">Holiday Face-Off</p>}
       <p className="round-card-round">Round {round}</p>
       {bonus && <p className="round-card-bonus">{bonus}</p>}
+      <p className="round-card-count">{answerCount(slots.length)}</p>
     </div>
   );
 }
 
+/** How long each family is shown in the intro, in milliseconds. */
+const FAMILY_INTRO_MS = 3200;
+
+/**
+ * Before round 1: "Meet the families!" Each team and its players get the
+ * spotlight in turn, then the round 1 card plays.
+ */
+export function FamilyIntro({ state }: { state: RoomState }) {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    const first = setTimeout(() => setStep(1), FAMILY_INTRO_MS);
+    const second = setTimeout(() => setStep(2), FAMILY_INTRO_MS * 2);
+    return () => {
+      clearTimeout(first);
+      clearTimeout(second);
+    };
+  }, []);
+  if (step === 2) return <RoundCard state={state} />;
+  const team: TeamId = step === 0 ? "A" : "B";
+  const roster = state.players.filter((p) => p.team === team).map((p) => p.name);
+  return (
+    <div key={team} className={`family-intro team-${team}`} aria-live="polite">
+      <p className="eyebrow">Meet the families</p>
+      <p className="family-intro-name">{state.teams[team].name}</p>
+      <ul className="family-intro-players">
+        {roster.map((name, i) => (
+          <li key={name} style={{ animationDelay: `${0.5 + i * 0.25}s` }}>
+            {name}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** "Top 6 answers on the board", like the show says for every question. */
+export const answerCount = (n: number) => (n === 1 ? "Top answer on the board" : `Top ${n} answers on the board`);
+
 /** The end of the main game: the winning family, big. */
 export function WinnerScreen({ state }: { state: RoomState }) {
   const { scores } = state.game;
-  const tie = scores.A === scores.B;
-  const winner = scores.A > scores.B ? "A" : "B";
+  const tie = state.game.winner === null;
+  const winner = state.game.winner ?? "A";
   return (
     <div className="winner-screen">
       <p className="eyebrow">Final scores</p>

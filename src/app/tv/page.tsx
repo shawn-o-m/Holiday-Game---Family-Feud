@@ -20,7 +20,7 @@ export default function TvGuidePage() {
           <li>
             Go to this site and add <strong>/board/</strong> and your room code, e.g. <strong>/board/ABCD</strong>.
           </li>
-          <li>Use the TV remote to press &quot;Tap for sound&quot;.</li>
+          <li>Use the TV remote to press &quot;Tap to start the show&quot;.</li>
         </ol>
       </section>
 
@@ -57,7 +57,7 @@ export default function TvGuidePage() {
         <ul>
           <li>Plug a laptop into the TV, open the board, and press ⛶ Full screen.</li>
           <li>The board asks the screen to stay awake while it&apos;s open, so it won&apos;t dim mid-round.</li>
-          <li>Sound plays through the TV once you press &quot;Tap for sound&quot;.</li>
+          <li>Sound plays through the TV once you press &quot;Tap to start the show&quot;.</li>
         </ul>
       </section>
 

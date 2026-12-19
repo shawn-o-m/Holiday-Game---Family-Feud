@@ -1621,3 +1621,235 @@ html:has(.board) {
   padding: 0.4rem 0.8rem;
   font-size: 0.9rem;
 }
+
+/* ---------- "Tap to start the show" on the TV ---------- */
+
+.start-show {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  background: radial-gradient(circle at center, var(--bg-accent), var(--bg) 75%);
+}
+
+.start-show-tap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  padding: 3rem 4rem;
+  border: 4px solid var(--gold);
+  border-radius: 2rem;
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--text);
+  cursor: pointer;
+  animation: pulse 2s ease-in-out infinite;
+}
+
+.start-show-title {
+  font-size: clamp(2.5rem, 8vw, 6rem);
+  font-weight: 900;
+  color: var(--gold);
+  text-shadow: 0 6px 40px rgba(245, 197, 66, 0.5);
+}
+
+.start-show-cta {
+  font-size: clamp(1.5rem, 4vw, 3rem);
+  font-weight: 800;
+}
+
+.link-button {
+  background: none;
+  border: none;
+  color: var(--muted);
+  text-decoration: underline;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+/* ---------- host: is the TV ready? ---------- */
+
+.tv-status {
+  padding: 0.6rem 1rem;
+  border-radius: 0.75rem;
+  font-weight: 700;
+  margin: 0.5rem 0;
+}
+
+.tv-status.warn {
+  background: rgba(255, 107, 107, 0.15);
+  border: 2px solid var(--red);
+}
+
+.tv-status.good {
+  color: var(--green);
+  font-weight: 600;
+}
+
+/* ---------- host script ---------- */
+
+.host-line {
+  margin-top: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-left: 4px solid var(--gold);
+  background: rgba(245, 197, 66, 0.08);
+  border-radius: 0.5rem;
+  font-size: 1.1rem;
+  font-style: italic;
+}
+
+.host-line-label {
+  font-style: normal;
+  font-weight: 800;
+  color: var(--gold);
+  margin-right: 0.35rem;
+}
+
+.round-card-count {
+  font-size: clamp(1.2rem, 3vw, 2.2rem);
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.round-card.sudden-death .round-card-round {
+  color: var(--red);
+  text-shadow: 0 6px 40px rgba(255, 107, 107, 0.5);
+}
+
+/* ---------- cheers ---------- */
+
+.cheer-bar {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: center;
+  margin-top: 1.25rem;
+}
+
+.cheer-button {
+  flex: 1;
+  padding: 0.9rem 0.5rem;
+  border-radius: 1rem;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font-size: 1.05rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.cheer-button.cheer-good {
+  flex: 2;
+  border-color: var(--gold);
+}
+
+.cheer-button:active {
+  transform: scale(0.95);
+}
+
+.cheer-button:disabled {
+  opacity: 0.5;
+}
+
+.cheer-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 30;
+  overflow: hidden;
+}
+
+.cheer-bubble {
+  position: absolute;
+  bottom: -4rem;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.5rem 1rem;
+  border-radius: 1rem;
+  background: rgba(11, 31, 58, 0.85);
+  border: 2px solid var(--team-color, var(--gold));
+  animation: cheer-float 3s ease-out forwards;
+}
+
+.cheer-text {
+  font-size: clamp(1.2rem, 2.5vw, 2rem);
+  font-weight: 900;
+}
+
+.cheer-name {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+@keyframes cheer-float {
+  0% { transform: translate(-50%, 0) scale(0.6); opacity: 0; }
+  15% { transform: translate(-50%, -6rem) scale(1.05); opacity: 1; }
+  80% { opacity: 1; }
+  100% { transform: translate(-50%, -22rem) scale(1); opacity: 0; }
+}
+
+/* ---------- meet the families ---------- */
+
+.family-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  background: radial-gradient(circle at center, var(--bg-accent), var(--bg) 75%);
+  pointer-events: none;
+  animation: pop-in 0.5s ease-out;
+}
+
+.family-intro-name {
+  font-size: clamp(3rem, 9vw, 7rem);
+  font-weight: 900;
+  color: var(--team-color);
+  text-shadow: 0 6px 40px rgba(0, 0, 0, 0.5);
+  animation: title-zoom 0.8s ease-out;
+}
+
+.family-intro-players {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem 1.5rem;
+  max-width: 80vw;
+}
+
+.family-intro-players li {
+  font-size: clamp(1.5rem, 3.5vw, 2.8rem);
+  font-weight: 800;
+  opacity: 0;
+  animation: family-pop 0.4s ease-out forwards;
+}
+
+@keyframes family-pop {
+  from { opacity: 0; transform: scale(0.8); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- connection problems ---------- */
+
+.connection-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  padding: 0.6rem 1rem;
+  text-align: center;
+  font-weight: 700;
+  background: var(--gold);
+  color: var(--bg);
+}

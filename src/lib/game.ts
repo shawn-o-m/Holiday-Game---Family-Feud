@@ -16,6 +16,11 @@ export type Phase = "lobby" | "faceoff" | "play" | "steal" | "roundOver" | "game
 
 export const DEFAULT_WINNING_SCORE = 300;
 export const STRIKES_TO_LOSE_CONTROL = 3;
+/**
+ * If nobody has reached the winning score after this many rounds, the next
+ * round is sudden death: one face-off, triple points, and its winner wins the game.
+ */
+export const SUDDEN_DEATH_AFTER_ROUND = 4;
 
 export interface GameState {
   phase: Phase;
@@ -47,6 +52,10 @@ export interface GameState {
   faceoffSeconds: number;
   /** The bonus game after the main game, once it starts. */
   fast: FastRound | null;
+  /** True during the sudden-death round. */
+  suddenDeath: boolean;
+  /** Set when sudden death decides the game (otherwise the higher score wins). */
+  winner: TeamId | null;
   /** Questions the family wrote, and how to use them. */
   family: { questions: Question[]; mode: FamilyMode };
   /** Counts up on every change, with what happened, so screens can animate it. */
@@ -131,15 +140,20 @@ export function roundMultiplier(round: number): number {
 
 export const otherTeam = (team: TeamId): TeamId => (team === "A" ? "B" : "A");
 
-/** The team that has won, if any (the higher score once someone reaches the target). */
+/** The team that has won, if any: the sudden-death winner, or else the higher score. */
 export function leader(state: GameState): TeamId | null {
+  if (state.winner) return state.winner;
   const { A, B } = state.scores;
   if (A === B) return null;
   return A > B ? "A" : "B";
 }
 
 export function isGameDecided(state: GameState): boolean {
-  return Math.max(state.scores.A, state.scores.B) >= state.winningScore || state.upcoming.length === 0;
+  return (
+    Math.max(state.scores.A, state.scores.B) >= state.winningScore ||
+    state.upcoming.length === 0 ||
+    state.winner !== null
+  );
 }
 
 export function shuffle<T>(items: readonly T[], random: () => number = Math.random): T[] {
@@ -189,6 +203,8 @@ export function createGame(
     winningScore: options.winningScore ?? DEFAULT_WINNING_SCORE,
     faceoffSeconds: DEFAULT_FACEOFF_SECONDS,
     fast: null,
+    suddenDeath: false,
+    winner: null,
     family: { questions: [], mode: "off" },
     lastEvent: { seq: 0, type: "start" },
   };
@@ -220,6 +236,19 @@ export function applyAction(
     s.roundResult = { team, points, stolen };
     s.phase = "roundOver";
     event("award");
+  };
+
+  // Sudden death: as soon as the face-off has a winner, they get that answer's
+  // points (tripled) and win the game.
+  const settleSuddenDeath = () => {
+    const team = s.faceoff.winner;
+    if (!s.suddenDeath || !team || !s.question) return;
+    const answer = s.faceoff.answers[team];
+    s.bank = typeof answer === "number" ? s.question.answers[answer].points : 0;
+    s.controllingTeam = team;
+    s.buzz = null;
+    s.winner = team;
+    award(team, false);
   };
 
   // Puts the next question on the board. Returns false if there are none left.
@@ -301,6 +330,8 @@ export function applyAction(
       if (s.phase === "faceoff" && s.faceoff.turn) {
         s.faceoff.answers[s.faceoff.turn] = action.index;
         s.faceoff = decideFaceoff(s.faceoff);
+        settleSuddenDeath();
+        if (s.winner) return done();
       }
       if (s.phase === "play") s.turns[s.controllingTeam!] += 1;
       if (s.phase === "steal") {
@@ -320,6 +351,7 @@ export function applyAction(
           if (!s.faceoff.turn && !s.faceoff.winner) s.buzz = null; // both missed: next pair buzzes
         }
         event("strike");
+        settleSuddenDeath();
         return done();
       }
       if (s.phase === "play") {
@@ -342,6 +374,7 @@ export function applyAction(
       // Covers "won the face-off" and "play or pass": the host gives the
       // question to whichever team is going to play it.
       if (s.phase !== "faceoff") return fail("Control is decided during the face-off.");
+      if (s.suddenDeath) return fail("In sudden death, the face-off decides the game.");
       s.controllingTeam = action.team;
       s.strikes = 0;
       s.buzz = null;
@@ -378,11 +411,13 @@ export function applyAction(
 
     case "nextRound": {
       if (s.phase !== "roundOver") return fail("Finish the current round first.");
-      if (Math.max(s.scores.A, s.scores.B) >= s.winningScore) {
+      if (s.winner || Math.max(s.scores.A, s.scores.B) >= s.winningScore) {
         s.phase = "gameOver";
+        s.suddenDeath = false;
         event("end");
         return done();
       }
+      if (s.round >= SUDDEN_DEATH_AFTER_ROUND) s.suddenDeath = true;
       startNextRound();
       return done();
     }

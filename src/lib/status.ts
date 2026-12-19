@@ -15,6 +15,7 @@ export function statusLine(state: RoomState): string {
       if (game.buzz && turn === game.buzz.team) return `${game.buzz.name} buzzed in first!`;
       if (turn) return `${game.faceoffPlayers[turn] ?? name(turn)}, your answer for ${name(turn)}?`;
       const { A, B } = game.faceoffPlayers;
+      if (game.suddenDeath) return `Sudden death! ${A && B ? `${A} vs ${B}: ` : ""}the better answer wins the game.`;
       return A && B ? `Face-off: ${A} vs ${B}! Buzz in first.` : "Face-off! Buzz in if you know the top answer.";
     }
     case "play": {
@@ -30,9 +31,8 @@ export function statusLine(state: RoomState): string {
       return `${name(result.team)} ${verb} ${result.points} points!`;
     }
     case "gameOver": {
-      const { A, B } = game.scores;
-      if (A === B) return "It's a tie! 🎉";
-      return `${name(A > B ? "A" : "B")} wins the game! 🎉`;
+      if (!game.winner) return "It's a tie! 🎉";
+      return `${name(game.winner)} wins the game! 🎉`;
     }
     case "fastRound": {
       const f = game.fast!;

@@ -8,6 +8,7 @@ import { FaceoffClock } from "@/components/ShowMoments";
 import { Scoreboard } from "@/components/GameBoard";
 import { TeamColumns } from "@/components/TeamColumns";
 import { enableSound, playBuzzIn } from "@/lib/sound";
+import { CheerBar } from "@/components/Cheers";
 import { statusLine } from "@/lib/status";
 import type { RoomState, TeamId } from "@/lib/protocol";
 import { TEAM_IDS } from "@/lib/protocol";
@@ -134,6 +135,7 @@ export function PlayScreen() {
         </p>
         {myTurn && <p className="your-turn">You&apos;re up! Listen to the host.</p>}
         <FastRoundBoard state={state} compact />
+        {!myTurn && <CheerBar />}
       </main>
     );
   }
@@ -178,6 +180,7 @@ export function PlayScreen() {
         <p className="status-banner">{statusLine(state)}</p>
         {game.phase === "play" && <p className="hint">Strikes: {"✕".repeat(game.strikes) || "none"}</p>}
         {!me?.team && <p className="hint">You joined after teams were picked, so you&apos;re watching this game.</p>}
+        {!(game.phase === "faceoff" && iFaceOff && me?.team) && <CheerBar />}
       </main>
     );
   }

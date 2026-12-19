@@ -6,6 +6,7 @@
 // On a laptop, keyboard shortcuts do the same: 1-8 reveal, X strike,
 // Z undo, Enter does the highlighted next step.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { hostLine } from "@/lib/hostScript";
 import { hostGuide } from "@/lib/hostGuide";
 import { FACEOFF_SECONDS_CHOICES, type Phase } from "@/lib/game";
 import type { HostAction, HostFastView, RoomState, TeamId } from "@/lib/protocol";
@@ -45,6 +46,7 @@ export function HostControls({
 }) {
   const { game } = state;
   const guide = hostGuide(state);
+  const line = hostLine(state);
   const [toast, setToast] = useState<Toast | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const toastId = useRef(0);
@@ -129,6 +131,11 @@ export function HostControls({
         <p className="next-step-text">
           {guide.instruction} {game.phase === "faceoff" && <FaceoffClock endsAt={game.faceoff.clockEndsAt} />}
         </p>
+        {line && (
+          <p className="host-line">
+            <span className="host-line-label">🎤 Say</span> &ldquo;{line}&rdquo;
+          </p>
+        )}
         {guide.actions.length > 0 && (
           <div className="next-step-actions">
             {guide.actions.map((a) => (

@@ -9,7 +9,7 @@ import type {
   TeamId,
 } from "../lib/protocol";
 import { FAMILY_MODES, parseFamilyQuestions, type FamilyMode } from "../lib/familyQuestions";
-import { TEAM_IDS } from "../lib/protocol";
+import { CHEERS, TEAM_IDS } from "../lib/protocol";
 import { RoomStore } from "../lib/rooms";
 import { serverVersion } from "../lib/version";
 
@@ -18,7 +18,12 @@ interface SocketData {
   code?: string;
   role?: "host" | "board" | "player";
   playerId?: string;
+  /** When this player last cheered (ms), to stop cheer spam. */
+  lastCheerAt?: number;
 }
+
+/** A player can cheer at most once per this many milliseconds. */
+export const CHEER_COOLDOWN_MS = 1000;
 
 export type GameServer = Server<ClientToServerEvents, ServerToClientEvents, object, SocketData>;
 type GameSocket = Socket<ClientToServerEvents, ServerToClientEvents, object, SocketData>;
@@ -99,6 +104,10 @@ export function registerSocketHandlers(io: GameServer, store: RoomStore = new Ro
   // A socket only belongs to one room. Leave the old one before joining a new one.
   const enterRoom = (socket: GameSocket, code: string, data: SocketData) => {
     if (socket.data.code) {
+      if (socket.data.role === "board") {
+        store.setBoard(socket.data.code, socket.id, null);
+        broadcast(socket.data.code);
+      }
       socket.leave(socket.data.code);
       socket.leave(hostRoom(socket.data.code));
     }
@@ -130,9 +139,16 @@ export function registerSocketHandlers(io: GameServer, store: RoomStore = new Ro
       const room = store.findRoom(String(args?.code ?? ""));
       if (!room) return reply({ ok: false, error: "No room with that code." });
       enterRoom(socket, room.code, { code: room.code, role: "board" });
+      store.setBoard(room.code, socket.id, Boolean(args?.soundOn));
       reply({ ok: true, data: null });
-      const state = store.getState(room.code);
-      if (state) socket.emit("room:state", state);
+      broadcast(room.code);
+    });
+
+    socket.on("board:sound", (args) => {
+      const { code, role } = socket.data;
+      if (role !== "board" || !code) return;
+      store.setBoard(code, socket.id, Boolean(args?.on));
+      broadcast(code);
     });
 
     socket.on("player:join", (args, reply) => {
@@ -177,11 +193,25 @@ export function registerSocketHandlers(io: GameServer, store: RoomStore = new Ro
       if (result.ok) broadcast(code);
     });
 
+    socket.on("player:cheer", (args) => {
+      const { code, role, playerId, lastCheerAt = 0 } = socket.data;
+      if (role !== "player" || !code || !playerId) return;
+      const kind = args?.kind;
+      if (!CHEERS.includes(kind)) return;
+      const now = Date.now();
+      if (now - lastCheerAt < CHEER_COOLDOWN_MS) return;
+      socket.data.lastCheerAt = now;
+      const player = store.getState(code)?.players.find((p) => p.id === playerId);
+      if (!player) return;
+      io.to(code).emit("room:cheer", { kind, name: player.name, team: player.team });
+    });
+
     socket.on("disconnect", () => {
       const { code, role, playerId } = socket.data;
       if (!code) return;
       if (role === "player" && playerId) store.setPlayerConnected(code, playerId, false);
       if (role === "host") store.setHostConnected(code, false);
+      if (role === "board") store.setBoard(code, socket.id, null);
       broadcast(code);
     });
   });
