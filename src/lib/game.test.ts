@@ -371,6 +371,18 @@ describe("sudden death", () => {
     expect(isGameDecided(s)).toBe(false);
   });
 
+  it("won't reveal before someone buzzes, so the game can't get stuck", () => {
+    const s = act(afterFourQuietRounds(), { type: "nextRound" });
+    expect(applyAction(s, { type: "reveal", index: 0 }, bank)).toEqual({
+      ok: false,
+      error: "Sudden death: tap who buzzed in first, then their answer.",
+    });
+    const buzzed = act(s, { type: "buzz", playerId: "p1", team: "B" });
+    const won = act(buzzed, { type: "reveal", index: 0 });
+    expect(won.winner).toBe("B");
+    expect(won.phase).toBe("roundOver");
+  });
+
   it("only the #1 answer is on the board", () => {
     const s = act(afterFourQuietRounds(), { type: "nextRound" });
     expect(s.question?.answers).toEqual([{ text: "Top", points: 40 }]);

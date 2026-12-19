@@ -69,13 +69,21 @@ export function hostGuide(state: RoomState): HostGuide {
           strikeActive: true,
         };
       }
+      // If nobody buzzes on a phone (they shouted, or a phone died), the host says who was first.
+      const buzzedFirst: GuideAction[] = (["A", "B"] as const).map((team) => ({
+        label: `${game.faceoffPlayers[team] ?? name(team)} buzzed first`,
+        action: { type: "hostBuzz", team },
+        team,
+      }));
       return {
         ...base,
+        actions: buzzedFirst,
         step: "Face-off",
         instruction: game.suddenDeath
           ? `Sudden death! ${A && B ? `${A} vs ${B}: ` : ""}read the question. Only the #1 answer is on the board: whoever says it wins the game.`
           : `${A && B ? `${A} vs ${B}: ` : ""}read the question out loud. The first to buzz on their phone answers.`,
-        answersActive: true, // the host can still reveal if players shout instead of buzzing
+        // Outside sudden death, the host can still reveal straight away if players shout.
+        answersActive: !game.suddenDeath,
       };
     }
 
