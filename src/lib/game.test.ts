@@ -143,10 +143,11 @@ describe("playing a question", () => {
     expect(play(s, strike).phase).toBe("steal");
   });
 
-  it("gives the whole bank, plus the stolen answer, to the other team on a successful steal", () => {
+  it("gives the bank (without the stolen answer's points) to the other team on a successful steal", () => {
     const s = play(newGame(), start, reveal(0), control("A"), strike, strike, strike, reveal(2));
-    expect(s.scores).toEqual({ A: 0, B: 60 }); // 40 + 20
-    expect(s.roundResult).toEqual({ team: "B", points: 60, stolen: true });
+    expect(s.scores).toEqual({ A: 0, B: 40 }); // the bank was 40; the steal answer adds nothing
+    expect(s.roundResult).toEqual({ team: "B", points: 40, stolen: true });
+    expect(s.revealed[2]).toBe(true);
   });
 
   it("lets the team in control keep the bank when the steal fails", () => {
@@ -370,29 +371,36 @@ describe("sudden death", () => {
     expect(isGameDecided(s)).toBe(false);
   });
 
-  it("the face-off winner wins the game, even when behind on points", () => {
+  it("only the #1 answer is on the board", () => {
+    const s = act(afterFourQuietRounds(), { type: "nextRound" });
+    expect(s.question?.answers).toEqual([{ text: "Top", points: 40 }]);
+  });
+
+  it("whoever gives the #1 answer wins the game, even when behind on points", () => {
     let s = act(afterFourQuietRounds(), { type: "nextRound" });
     expect(s.scores.A).toBeGreaterThan(0);
     expect(s.scores.B).toBe(0);
-    s = act(s, { type: "buzz", playerId: "b1", team: "B" });
-    s = act(s, { type: "reveal", index: 1 }); // B says the #2 answer
-    expect(s.phase).toBe("faceoff");
-    s = act(s, { type: "strike" }); // A misses: B wins
+    s = act(s, { type: "buzz", playerId: "a1", team: "A" });
+    s = act(s, { type: "strike" }); // A misses the top answer
+    expect(s.faceoff.turn).toBe("B");
+    s = act(s, { type: "reveal", index: 0 }); // B gets it
     expect(s.phase).toBe("roundOver");
-    expect(s.roundResult).toEqual({ team: "B", points: 90, stolen: false }); // 30 x3
+    expect(s.roundResult).toEqual({ team: "B", points: 120, stolen: false }); // 40 x3
     expect(s.winner).toBe("B");
     expect(isGameDecided(s)).toBe(true);
+    expect(applyAction(s, { type: "giveControl", team: "A" }, bank).ok).toBe(false);
     s = act(s, { type: "nextRound" });
     expect(s.phase).toBe("gameOver");
   });
 
-  it("the #1 answer wins at once, and play or pass isn't offered", () => {
+  it("if both miss, the next pair faces off", () => {
     let s = act(afterFourQuietRounds(), { type: "nextRound" });
     s = act(s, { type: "buzz", playerId: "a1", team: "A" });
-    s = act(s, { type: "reveal", index: 0 });
-    expect(s.winner).toBe("A");
-    expect(s.roundResult?.points).toBe(120);
-    expect(applyAction(s, { type: "giveControl", team: "B" }, bank).ok).toBe(false);
+    s = act(s, { type: "strike" });
+    s = act(s, { type: "strike" });
+    expect(s.phase).toBe("faceoff");
+    expect(s.buzz).toBeNull();
+    expect(s.winner).toBeNull();
   });
 
   it("doesn't happen when someone has already won", () => {

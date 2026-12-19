@@ -254,8 +254,10 @@ export function applyAction(
   // Puts the next question on the board. Returns false if there are none left.
   const loadNextQuestion = (): boolean => {
     const id = s.upcoming.shift();
-    const question = pool.find((q) => q.id === id);
-    if (!question) return false;
+    const found = pool.find((q) => q.id === id);
+    if (!found) return false;
+    // Sudden death plays for the #1 answer only, so it's the only one on the board.
+    const question = s.suddenDeath ? { ...found, answers: found.answers.slice(0, 1) } : found;
     s.question = question;
     s.revealed = question.answers.map(() => false);
     s.bank = 0;
@@ -326,7 +328,9 @@ export function applyAction(
       // After the round ends, revealing just shows the rest of the board: no points.
       if (s.phase === "roundOver") return done();
 
-      s.bank += answer.points;
+      // A steal wins the bank as it stands, like on the show: the stealing
+      // answer is revealed, but its points aren't added.
+      if (s.phase !== "steal") s.bank += answer.points;
       if (s.phase === "faceoff" && s.faceoff.turn) {
         s.faceoff.answers[s.faceoff.turn] = action.index;
         s.faceoff = decideFaceoff(s.faceoff);

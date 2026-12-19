@@ -15,7 +15,7 @@ export function statusLine(state: RoomState): string {
       if (game.buzz && turn === game.buzz.team) return `${game.buzz.name} buzzed in first!`;
       if (turn) return `${game.faceoffPlayers[turn] ?? name(turn)}, your answer for ${name(turn)}?`;
       const { A, B } = game.faceoffPlayers;
-      if (game.suddenDeath) return `Sudden death! ${A && B ? `${A} vs ${B}: ` : ""}the better answer wins the game.`;
+      if (game.suddenDeath) return `Sudden death! ${A && B ? `${A} vs ${B}: ` : ""}say the #1 answer to win the game.`;
       return A && B ? `Face-off: ${A} vs ${B}! Buzz in first.` : "Face-off! Buzz in if you know the top answer.";
     }
     case "play": {
