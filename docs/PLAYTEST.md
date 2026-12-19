@@ -48,4 +48,6 @@ Run through it once with the real TV, the host's device and two phones.
 | The TV is silent | Check the host screen's TV status. Tap the TV screen, and check the TV's own volume. |
 | A wrong answer was revealed, or the wrong team got points | Host: Undo, or More → adjust the score. |
 | A phone can't buzz | Only that round's face-off players can buzz. The TV shows who is up. |
+| Someone shouts instead of buzzing, or their phone died | Host: tap "<name> buzzed first" on the face-off panel, then their answer. |
+| Someone arrives after the game started | They join with the room code and pick a team on their phone. |
 | The game is gone after a restart | Host: "Start a new room". Players rejoin with the new code, and you fix the scores with More → adjust score. |

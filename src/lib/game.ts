@@ -322,6 +322,10 @@ export function applyAction(
       if (!answer) return fail("There's no answer in that spot.");
       if (s.revealed[action.index]) return fail("That answer is already showing.");
       if (s.phase === "lobby" || s.phase === "gameOver") return fail("No round is being played.");
+      // Sudden death is decided by who answers, so the host must say who buzzed first.
+      if (s.phase === "faceoff" && s.suddenDeath && !s.faceoff.turn && !s.faceoff.winner) {
+        return fail("Sudden death: tap who buzzed in first, then their answer.");
+      }
 
       s.revealed[action.index] = true;
       event("reveal", action.index);

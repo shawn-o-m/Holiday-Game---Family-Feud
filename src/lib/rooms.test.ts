@@ -171,6 +171,24 @@ describe("RoomStore gameplay helpers", () => {
     expect(store.buzz(code, ids[0]).ok).toBe(true); // Ann
   });
 
+  it("lets the host buzz in for a team's face-off player", () => {
+    const { store, code, ids } = gameRoom();
+    expect(store.hostAction(code, { type: "hostBuzz", team: "B" }).ok).toBe(true);
+    expect(store.getState(code)!.game.buzz).toEqual({ playerId: ids[1], name: "Ben", team: "B" });
+    expect(store.hostAction(code, { type: "hostBuzz", team: "A" })).toEqual({
+      ok: false,
+      error: "Someone already buzzed in.",
+    });
+  });
+
+  it("lets a late arrival pick a team mid-game, but not switch", () => {
+    const { store, code } = gameRoom();
+    const { playerId } = mustJoin(store, code, "Eve");
+    expect(store.pickTeam(code, playerId, "B").ok).toBe(true);
+    expect(store.getState(code)!.players.find((p) => p.name === "Eve")!.team).toBe("B");
+    expect(store.pickTeam(code, playerId, "A")).toEqual({ ok: false, error: "Teams are locked once the game starts." });
+  });
+
   it("renames teams, within limits", () => {
     const { store, code } = gameRoom();
     expect(store.hostAction(code, { type: "renameTeam", team: "A", name: "  The   Smiths " }).ok).toBe(true);

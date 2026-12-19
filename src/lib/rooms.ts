@@ -166,7 +166,8 @@ export class RoomStore {
     const room = this.rooms.get(code);
     const player = room?.players.find((p) => p.id === playerId);
     if (!room || !player) return fail("You're not in this room.");
-    if (room.game.phase !== "lobby") return fail("Teams are locked once the game starts.");
+    // Late arrivals can still pick a team mid-game; switching is locked once it starts.
+    if (room.game.phase !== "lobby" && player.team) return fail("Teams are locked once the game starts.");
     player.team = team;
     this.touch(room);
     return ok(null);
@@ -184,6 +185,7 @@ export class RoomStore {
   hostAction(code: string, action: HostAction): Result<null> {
     if (action.type === "undo") return this.undo(code);
     if (action.type === "renameTeam") return this.renameTeam(code, action.team, action.name);
+    if (action.type === "hostBuzz") return this.hostBuzz(code, action.team);
     if (action.type === "fastStartClock") return this.updateGame(code, { type: "fastStartClock", now: this.now() });
     return this.updateGame(code, action);
   }
@@ -221,6 +223,19 @@ export class RoomStore {
     const facingOff = publicGame(room.game, room.players).faceoffPlayers[player.team];
     if (facingOff && facingOff !== player.name) return fail(`It's ${facingOff}'s turn to face off.`);
     return this.updateGame(code, { type: "buzz", playerId, team: player.team, at: this.now() });
+  }
+
+  /**
+   * The host buzzes in for a team: for players who shout instead of buzzing,
+   * or whose phone died. It counts as that team's face-off player buzzing.
+   */
+  private hostBuzz(code: string, team: TeamId): Result<null> {
+    const room = this.rooms.get(code);
+    if (!room) return fail("That room doesn't exist anymore.");
+    const name = publicGame(room.game, room.players).faceoffPlayers[team];
+    const player = room.players.find((p) => p.team === team && p.name === name);
+    if (!player) return fail("That team has no players.");
+    return this.updateGame(code, { type: "buzz", playerId: player.id, team, at: this.now() });
   }
 
   /** The current question with all its answers. Only the host should see this. */

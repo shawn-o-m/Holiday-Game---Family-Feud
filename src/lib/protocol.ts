@@ -85,6 +85,8 @@ export type HostAction =
   // The server adds the time when the clock starts, so every screen agrees.
   | { type: "fastStartClock" }
   | { type: "undo" }
+  // The host buzzes in for a team (someone shouted, or their phone isn't working).
+  | { type: "hostBuzz"; team: TeamId }
   | { type: "renameTeam"; team: TeamId; name: string };
 
 /** Replies use this shape: either it worked, with data, or here's why not. */

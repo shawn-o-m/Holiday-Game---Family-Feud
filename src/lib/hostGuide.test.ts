@@ -28,6 +28,13 @@ describe("hostGuide", () => {
     const waiting = hostGuide(room({ phase: "faceoff", faceoffPlayers: { A: "Ann", B: "Bob" } }));
     expect(waiting.instruction).toMatch(/^Ann vs Bob/);
     expect(waiting.strikeActive).toBe(false);
+    expect(waiting.actions.map((a) => [a.label, a.action])).toEqual([
+      ["Ann buzzed first", { type: "hostBuzz", team: "A" }],
+      ["Bob buzzed first", { type: "hostBuzz", team: "B" }],
+    ]);
+    expect(waiting.answersActive).toBe(true);
+    const sudden = hostGuide(room({ phase: "faceoff", suddenDeath: true, faceoffPlayers: { A: "Ann", B: "Bob" } }));
+    expect(sudden.answersActive).toBe(false); // say who buzzed first, then reveal
 
     const buzzed = hostGuide(
       room({

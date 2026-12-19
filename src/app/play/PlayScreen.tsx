@@ -179,7 +179,19 @@ export function PlayScreen() {
 
         <p className="status-banner">{statusLine(state)}</p>
         {game.phase === "play" && <p className="hint">Strikes: {"✕".repeat(game.strikes) || "none"}</p>}
-        {!me?.team && <p className="hint">You joined after teams were picked, so you&apos;re watching this game.</p>}
+        {!me?.team && (
+          <>
+            <p className="hint">The game has started. Pick a team to jump in:</p>
+            <div className="team-buttons">
+              {TEAM_IDS.map((team) => (
+                <button key={team} className={`button team-button team-${team}`} onClick={() => pickTeam(team)}>
+                  {state.teams[team].name}
+                </button>
+              ))}
+            </div>
+            {error && <p className="error">{error}</p>}
+          </>
+        )}
         {!(game.phase === "faceoff" && iFaceOff && me?.team) && <CheerBar />}
       </main>
     );

@@ -64,6 +64,8 @@ export function parseHostAction(input: unknown): HostAction | null {
       return Number.isInteger(raw.index) ? { type: "reveal", index: raw.index as number } : null;
     case "giveControl":
       return isTeam(raw.team) ? { type: "giveControl", team: raw.team } : null;
+    case "hostBuzz":
+      return isTeam(raw.team) ? { type: "hostBuzz", team: raw.team } : null;
     case "useFamilyQuestions": {
       if (!FAMILY_MODES.includes(raw.mode as FamilyMode)) return null;
       const parsed = parseFamilyQuestions(raw.questions ?? []);
