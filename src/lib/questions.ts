@@ -12,6 +12,8 @@ export interface Question {
   prompt: string;
   /** Most popular first. */
   answers: Answer[];
+  /** Set when the points are real survey results. Leave it out for estimates. See docs/QUESTIONS.md. */
+  source?: "protoqa";
 }
 
 export const MIN_ANSWERS = 3;
@@ -46,4 +48,29 @@ export function findQuestionProblems(q: Question): string[] {
   return problems;
 }
 
-export const QUESTION_BANK: Question[] = bank.questions;
+/** Extra standards for the built-in bank. Family questions only need the basic rules above. */
+export const BANK_MIN_ANSWERS = 5;
+export const BANK_MAX_TOP_POINTS = 60;
+export const BANK_MIN_TOTAL = 85;
+/** Real surveys have more one-off answers that don't make the board, so they total less. */
+export const SURVEY_MIN_TOTAL = 70;
+
+/** Lists the ways a valid question would still be dull to play. An empty list means it's good to go. */
+export function findQualityProblems(q: Question): string[] {
+  const problems: string[] = [];
+  if (q.answers.length < BANK_MIN_ANSWERS) {
+    problems.push(`${q.id}: the bank needs at least ${BANK_MIN_ANSWERS} answers, has ${q.answers.length}`);
+  }
+  const top = q.answers[0]?.points ?? 0;
+  if (top > BANK_MAX_TOP_POINTS) {
+    problems.push(`${q.id}: the top answer has ${top} points, so it's too obvious (${BANK_MAX_TOP_POINTS} at most)`);
+  }
+  const total = q.answers.reduce((sum, a) => sum + a.points, 0);
+  const minTotal = q.source ? SURVEY_MIN_TOTAL : BANK_MIN_TOTAL;
+  if (total < minTotal) {
+    problems.push(`${q.id}: points add up to ${total}, so good answers are missing (${minTotal} at least)`);
+  }
+  return problems;
+}
+
+export const QUESTION_BANK = bank.questions as Question[];

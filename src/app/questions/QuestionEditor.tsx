@@ -232,6 +232,11 @@ export function QuestionEditor() {
       <p className="hint">
         <Link href="/host">Host a game →</Link>
       </p>
+      <p className="hint">
+        A few of the game&apos;s built-in questions use real survey results from{" "}
+        <a href="https://github.com/iesl/protoqa-data">ProtoQA</a> (
+        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), edited for the game.
+      </p>
     </main>
   );
 }
