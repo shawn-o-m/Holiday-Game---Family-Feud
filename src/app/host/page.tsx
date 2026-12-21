@@ -122,9 +122,16 @@ function TvStatus({ state }: { state: RoomState }) {
   if (soundOn === 0) {
     return (
       <p className="tv-status warn" role="status">
-        🔇 The TV&apos;s sound is off. Tap &quot;Tap to start the show&quot; on the TV screen.
+        🔇 The TV&apos;s sound is off or paused. Tap the TV screen to turn it on.
       </p>
     );
   }
-  return <p className="tv-status good">📺 TV is on, with sound 🔊</p>;
+  return (
+    <p className="tv-status good">
+      📺 TV is on, with sound 🔊{" "}
+      <button className="link-button" onClick={() => getSocket().emit("host:soundCheck")}>
+        Test the TV sound
+      </button>
+    </p>
+  );
 }

@@ -113,6 +113,8 @@ export interface ClientToServerEvents {
   "host:action": (action: HostAction, reply: (result: Result<null>) => void) => void;
   /** A player hits their buzzer during the face-off. */
   "player:buzz": (reply: (result: Result<null>) => void) => void;
+  /** The host asks every TV board in the room to play a test sound. */
+  "host:soundCheck": () => void;
   /** A player cheers ("Good answer!", a clap...). Limited to one a second per player. */
   "player:cheer": (args: { kind: CheerKind }) => void;
   /** A player picks (or switches) team. */
@@ -127,6 +129,8 @@ export interface ServerToClientEvents {
   "host:question": (question: Question | null) => void;
   /** Only sent to the host during the Fast Round: every question and answer given so far. */
   "host:fast": (fast: HostFastView | null) => void;
+  /** The host asked the TV to play a test sound. */
+  "room:soundCheck": () => void;
   /** Someone cheered. Not part of the room state: it's a moment, not something to remember. */
   "room:cheer": (cheer: Cheer) => void;
   /** The room no longer exists (for example, it expired). */

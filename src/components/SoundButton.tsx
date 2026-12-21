@@ -6,6 +6,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import {
   disableSound,
   enableSound,
+  isSoundBlocked,
   isSoundEnabled,
   soundWasEnabled,
   subscribeSound,
@@ -13,6 +14,11 @@ import {
 
 export function useSoundEnabled(): boolean {
   return useSyncExternalStore(subscribeSound, isSoundEnabled, () => false);
+}
+
+/** True when sound is on but the browser has paused it (see isSoundBlocked). */
+export function useSoundBlocked(): boolean {
+  return useSyncExternalStore(subscribeSound, isSoundBlocked, () => false);
 }
 
 export function SoundButton() {

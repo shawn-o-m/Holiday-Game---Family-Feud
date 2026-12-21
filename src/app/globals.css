@@ -1853,3 +1853,20 @@ html:has(.board) {
   background: var(--gold);
   color: var(--bg);
 }
+
+.sound-paused {
+  position: fixed;
+  left: 50%;
+  bottom: 4rem;
+  transform: translateX(-50%);
+  z-index: 70;
+  padding: 1rem 1.5rem;
+  border-radius: 999px;
+  border: 3px solid var(--gold);
+  background: var(--bg);
+  color: var(--text);
+  font-size: clamp(1rem, 2.2vw, 1.6rem);
+  font-weight: 800;
+  cursor: pointer;
+  animation: pulse 2s ease-in-out infinite;
+}

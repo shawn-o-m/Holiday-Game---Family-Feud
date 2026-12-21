@@ -195,6 +195,12 @@ export function registerSocketHandlers(io: GameServer, store: RoomStore = new Ro
       if (result.ok) broadcast(code);
     });
 
+    socket.on("host:soundCheck", () => {
+      const { code, role } = socket.data;
+      if (role !== "host" || !code) return;
+      io.to(code).emit("room:soundCheck");
+    });
+
     socket.on("player:cheer", (args) => {
       const { code, role, playerId, lastCheerAt = 0 } = socket.data;
       if (role !== "player" || !code || !playerId) return;
