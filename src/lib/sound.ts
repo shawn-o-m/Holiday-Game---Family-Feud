@@ -34,6 +34,39 @@ export function isSoundEnabled(): boolean {
   return enabled;
 }
 
+/**
+ * Sound is switched on, but the browser has paused the audio engine anyway.
+ * Browsers do this on their own: Safari "interrupts" audio when something
+ * else takes over the speaker (a call, a notification, AirPlay changing),
+ * and many browsers pause it when the tab goes into the background. Once
+ * paused, only a tap can bring it back, so the board asks for one.
+ */
+export function isSoundBlocked(): boolean {
+  return blocked;
+}
+let blocked = false;
+let blockedTimer: ReturnType<typeof setTimeout> | undefined;
+
+function onEngineStateChange() {
+  clearTimeout(blockedTimer);
+  if (!ctx || ctx.state === "running") {
+    if (blocked) {
+      blocked = false;
+      listeners.forEach((l) => l());
+    }
+    return;
+  }
+  // Try to restart it ourselves first; only ask for a tap if that fails.
+  void ctx.resume().catch(() => {});
+  blockedTimer = setTimeout(() => {
+    const stuck = enabled && ctx !== null && ctx.state !== "running";
+    if (stuck !== blocked) {
+      blocked = stuck;
+      listeners.forEach((l) => l());
+    }
+  }, 1500);
+}
+
 export function subscribeSound(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
@@ -95,6 +128,11 @@ export function enableSound(): void {
   if (!ctx) {
     preferMediaPlayback();
     ctx = new AudioContext();
+    ctx.addEventListener("statechange", onEngineStateChange);
+    // Coming back to the tab is a good moment to wake the engine up.
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && enabled) onEngineStateChange();
+    });
     // A compressor at the end glues everything together and stops loud
     // moments (fanfare + applause + music) from distorting.
     const glue = ctx.createDynamicsCompressor();
@@ -113,7 +151,7 @@ export function enableSound(): void {
     master.connect(reverb).connect(wet).connect(glue);
     noise = makeNoise(ctx);
   }
-  void ctx.resume();
+  void ctx.resume().catch(() => {});
   enabled = true;
   localStorage.setItem(STORAGE_KEY, "on");
   listeners.forEach((l) => l());
@@ -145,7 +183,12 @@ function makeNoise(c: AudioContext): AudioBuffer {
   return buffer;
 }
 
-const ready = () => (ctx && master && enabled ? ctx : null);
+function ready(): AudioContext | null {
+  if (!ctx || !master || !enabled) return null;
+  // If the browser paused the engine, ask it to start again before playing.
+  if (ctx.state !== "running") onEngineStateChange();
+  return ctx;
+}
 
 // ---------- instruments ----------
 
@@ -388,6 +431,12 @@ export function playTopAnswer() {
   stab([74, 77, 81, 86], { start: 0.38, duration: 0.5, volume: 0.16 });
   crash(0.38, 0.08);
   playApplause(2.6, 1);
+}
+
+/** The host's sound check: the reveal chime, then the buzzer, so both kinds of sound are heard. */
+export function playSoundCheck() {
+  playDing();
+  setTimeout(playStrike, 900);
 }
 
 /** Wrong answer: a low, harsh, slightly out-of-tune buzzer. */

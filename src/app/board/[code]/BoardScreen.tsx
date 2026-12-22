@@ -8,7 +8,7 @@ import { FastRoundBoard } from "@/components/FastRoundBoard";
 import { GameBoard } from "@/components/GameBoard";
 import { BEAT_MS } from "@/lib/revealBeat";
 import { Confetti, FamilyIntro, RoundCard, WinnerScreen } from "@/components/ShowMoments";
-import { SoundButton, useSoundEnabled } from "@/components/SoundButton";
+import { SoundButton, useSoundBlocked, useSoundEnabled } from "@/components/SoundButton";
 import { FullscreenButton, useWakeLock } from "@/components/TvTools";
 import Link from "next/link";
 import { useBoardSounds } from "@/components/useBoardSounds";
@@ -16,12 +16,15 @@ import { useRevealBeat } from "@/components/useRevealBeat";
 import { TeamColumns } from "@/components/TeamColumns";
 import type { RoomState } from "@/lib/protocol";
 import { getSocket } from "@/lib/socket";
-import { enableSound, isSoundEnabled } from "@/lib/sound";
+import { enableSound, isSoundBlocked, isSoundEnabled, playSoundCheck } from "@/lib/sound";
 
 export function BoardScreen({ code }: { code: string }) {
   const [state, setState] = useState<RoomState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const soundOn = useSoundEnabled();
+  const soundBlocked = useSoundBlocked();
+  // What the host should hear about: sound is on AND actually playing.
+  const soundWorking = soundOn && !soundBlocked;
   useWakeLock();
   const beat = useRevealBeat(state?.game ?? null);
   // The event that was on screen when the board opened: big moments only
@@ -36,7 +39,7 @@ export function BoardScreen({ code }: { code: string }) {
   useEffect(() => {
     const socket = getSocket();
     const onConnect = async () => {
-      const result = await socket.emitWithAck("board:watch", { code, soundOn: isSoundEnabled() });
+      const result = await socket.emitWithAck("board:watch", { code, soundOn: isSoundEnabled() && !isSoundBlocked() });
       setError(result.ok ? null : result.error);
     };
     const onClosed = () => setError("This room has closed. Start a new one from the host screen.");
@@ -53,8 +56,25 @@ export function BoardScreen({ code }: { code: string }) {
 
   // Tell the server whether this TV's sound is on, so the host can be warned.
   useEffect(() => {
-    getSocket().emit("board:sound", { on: soundOn });
-  }, [soundOn]);
+    getSocket().emit("board:sound", { on: soundWorking });
+  }, [soundWorking]);
+
+  // If the browser paused the sound, any tap on the TV brings it back.
+  useEffect(() => {
+    if (!soundBlocked) return;
+    window.addEventListener("pointerdown", enableSound);
+    return () => window.removeEventListener("pointerdown", enableSound);
+  }, [soundBlocked]);
+
+  // The host's "Test the TV sound" button.
+  useEffect(() => {
+    const socket = getSocket();
+    const onCheck = () => playSoundCheck();
+    socket.on("room:soundCheck", onCheck);
+    return () => {
+      socket.off("room:soundCheck", onCheck);
+    };
+  }, []);
 
   // The "tap to start the show" screen: one tap turns on sound and full screen.
   const [started, setStarted] = useState(false);
@@ -68,6 +88,8 @@ export function BoardScreen({ code }: { code: string }) {
         }}
         onSkip={() => setStarted(true)}
       />
+    ) : soundBlocked ? (
+      <SoundPaused onTap={enableSound} />
     ) : null;
 
   if (error) return <main className="screen board"><p className="error">{error}</p></main>;
@@ -154,5 +176,14 @@ function StartShow({ onStart, onSkip }: { onStart: () => void; onSkip: () => voi
         Continue without sound
       </button>
     </div>
+  );
+}
+
+/** The browser paused the sound mid-game: one tap anywhere brings it back. */
+function SoundPaused({ onTap }: { onTap: () => void }) {
+  return (
+    <button className="sound-paused" onClick={onTap}>
+      🔇 The sound was paused by the browser. Tap anywhere to bring it back.
+    </button>
   );
 }

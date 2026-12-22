@@ -117,10 +117,13 @@ export function PlayScreen() {
   }, [myTurn]);
 
   const buzz = async () => {
+    // Turn sound on right away, while the tap is still "fresh". iPhones only
+    // allow sound to start during the tap itself, not after waiting for the
+    // server, which is why phone buzzers used to be silent.
+    enableSound();
     const result = await getSocket().emitWithAck("player:buzz");
     if (!result.ok) return;
     navigator.vibrate?.(200); // a little buzz on phones that support it
-    enableSound(); // allowed here because the player just tapped
     playBuzzIn();
   };
 

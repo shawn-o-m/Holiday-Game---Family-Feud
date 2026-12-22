@@ -5,6 +5,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { HostControls } from "@/components/HostControls";
+import { HostSpeaker } from "@/components/HostSpeaker";
 import { TeamColumns } from "@/components/TeamColumns";
 import type { HostFastView, RoomState } from "@/lib/protocol";
 import type { Question } from "@/lib/questions";
@@ -102,6 +103,7 @@ export default function HostPage() {
         </p>
       )}
       <TvStatus state={state} />
+      <HostSpeaker state={state} />
       <HostControls state={state} question={question} fastView={fastView} />
 
       <button className="button button-secondary small" onClick={startNewRoom}>
@@ -122,9 +124,16 @@ function TvStatus({ state }: { state: RoomState }) {
   if (soundOn === 0) {
     return (
       <p className="tv-status warn" role="status">
-        🔇 The TV&apos;s sound is off. Tap &quot;Tap to start the show&quot; on the TV screen.
+        🔇 The TV&apos;s sound is off or paused. Tap the TV screen to turn it on.
       </p>
     );
   }
-  return <p className="tv-status good">📺 TV is on, with sound 🔊</p>;
+  return (
+    <p className="tv-status good">
+      📺 TV is on, with sound 🔊{" "}
+      <button className="link-button" onClick={() => getSocket().emit("host:soundCheck")}>
+        Test the TV sound
+      </button>
+    </p>
+  );
 }
