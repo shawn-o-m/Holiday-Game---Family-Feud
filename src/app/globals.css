@@ -1870,3 +1870,20 @@ html:has(.board) {
   cursor: pointer;
   animation: pulse 2s ease-in-out infinite;
 }
+
+.host-speaker {
+  display: block;
+  margin: 0.25rem auto 0.75rem;
+  padding: 0.5rem 1rem;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  background: transparent;
+  color: var(--muted);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.host-speaker.on {
+  border-color: var(--green);
+  color: var(--green);
+}

@@ -5,6 +5,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { HostControls } from "@/components/HostControls";
+import { HostSpeaker } from "@/components/HostSpeaker";
 import { TeamColumns } from "@/components/TeamColumns";
 import type { HostFastView, RoomState } from "@/lib/protocol";
 import type { Question } from "@/lib/questions";
@@ -102,6 +103,7 @@ export default function HostPage() {
         </p>
       )}
       <TvStatus state={state} />
+      <HostSpeaker state={state} />
       <HostControls state={state} question={question} fastView={fastView} />
 
       <button className="button button-secondary small" onClick={startNewRoom}>
