@@ -1,6 +1,7 @@
 // All of the game's sounds and music, made from scratch with the browser's
-// built-in synthesizer (the Web Audio API). No audio files means nothing to
-// download and nothing to license: every note here is original.
+// built-in synthesizer (the Web Audio API), so there is nothing to license:
+// every note here is original. The one audio file is the host's recorded
+// welcome (public/audio/host-intro.mp3).
 //
 // How the "instruments" work, in short:
 // - Brass: three slightly out-of-tune sawtooth waves through a filter that
@@ -23,6 +24,7 @@ const STORAGE_KEY = "hfo-sound";
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
+let output: AudioNode | null = null; // the final compressor, after the studio echo
 let noise: AudioBuffer | null = null;
 let enabled = false;
 const listeners = new Set<() => void>();
@@ -141,6 +143,7 @@ export function enableSound(): void {
     glue.threshold.value = -14;
     glue.ratio.value = 4;
     glue.connect(ctx.destination);
+    output = glue;
     master = ctx.createGain();
     master.gain.value = 1;
     master.connect(glue);
@@ -530,13 +533,14 @@ export function playGameOver() {
 
 export type MusicKind = "theme" | "intro" | "winner" | "clock";
 
-let music: { kind: MusicKind; gain: GainNode; timer?: ReturnType<typeof setTimeout> } | null = null;
+let music: { kind: MusicKind | "hostIntro"; gain: GainNode; timer?: ReturnType<typeof setTimeout> } | null = null;
 
-export function currentMusic(): MusicKind | null {
+export function currentMusic(): MusicKind | "hostIntro" | null {
   return music?.kind ?? null;
 }
 
 export function stopMusic() {
+  introRequest += 1; // also cancels a welcome that is still downloading
   if (!music) return;
   clearTimeout(music.timer);
   if (ctx) {
@@ -582,6 +586,58 @@ export function playMusic(kind: MusicKind, options: { endsAt?: number } = {}) {
     me.timer = setTimeout(loop, (nextLoopAt - c.currentTime - 0.4) * 1000);
   };
   loop();
+}
+
+// ---------- the host's recorded welcome ----------
+
+const HOST_INTRO_URL = "/audio/host-intro.mp3";
+let introAudio: Promise<ArrayBuffer> | null = null;
+let introRequest = 0;
+
+/** Downloads the welcome ahead of time, so it starts the moment the host asks. */
+export function loadHostIntro(): Promise<ArrayBuffer> {
+  introAudio ??= fetch(HOST_INTRO_URL)
+    .then((response) => {
+      if (!response.ok) throw new Error(`Host intro: HTTP ${response.status}`);
+      return response.arrayBuffer();
+    })
+    .catch((error) => {
+      introAudio = null; // so the next try downloads it again
+      throw error;
+    });
+  return introAudio;
+}
+
+/**
+ * Plays the welcome instead of the lobby theme. `playedMs` is how much of it
+ * has already gone by, for a TV that was reloaded halfway through.
+ * If the recording can't be loaded, the theme simply keeps playing.
+ */
+export async function playHostIntro(playedMs = 0): Promise<void> {
+  const c = ready();
+  if (!c || !output || music?.kind === "hostIntro") return;
+  const request = ++introRequest;
+  const askedAt = performance.now();
+  let audio: AudioBuffer;
+  try {
+    // Decoding uses up the data it's given, so hand it a copy.
+    audio = await c.decodeAudioData((await loadHostIntro()).slice(0));
+  } catch {
+    return;
+  }
+  // While it loaded, the host may have skipped it, or turned the sound off.
+  if (request !== introRequest || !ready()) return;
+  stopMusic();
+  const gain = c.createGain();
+  // Straight to the output: studio echo would make the words harder to follow.
+  gain.connect(output);
+  const source = c.createBufferSource();
+  source.buffer = audio;
+  source.connect(gain);
+  music = { kind: "hostIntro", gain };
+  // Being a moment late is fine: start from the top so no words are lost.
+  const late = (playedMs + performance.now() - askedAt) / 1000;
+  source.start(c.currentTime + 0.15, late > 2 ? late : 0);
 }
 
 // The theme: an original, bouncy tune in C major, 4 bars long.

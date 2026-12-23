@@ -156,12 +156,23 @@ export function BoardScreen({ code }: { code: string }) {
         </div>
       </div>
       <TeamColumns state={state} size="large" />
+      {state.welcomePlayedMs !== null && <Welcome />}
       {startScreen}
       {!state.hostConnected && <p className="hint">Waiting for the host to reconnect…</p>}
       <p className="hint tv-help-link">
         Not on the TV yet? <Link href="/tv">How to put this on your TV</Link>
       </p>
     </main>
+  );
+}
+
+/** Fills the TV while the host's recorded welcome plays, just before round 1. */
+function Welcome() {
+  return (
+    <div className="family-intro show-welcome" aria-live="polite">
+      <p className="eyebrow">Welcome to</p>
+      <p className="family-intro-name">Holiday Face-Off</p>
+    </div>
   );
 }
 

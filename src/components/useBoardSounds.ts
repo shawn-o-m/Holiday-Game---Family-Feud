@@ -1,7 +1,7 @@
 "use client";
 
 // Plays the right sound when something happens in the game, and the music:
-// the theme in the lobby, the intro at round 1, the clock in the Fast Round
+// the theme in the lobby, the host's welcome when the show starts, the intro at round 1, the clock in the Fast Round
 // and the winner's theme at the end. Used by the TV board.
 import { useEffect, useRef } from "react";
 import type { RoomState } from "@/lib/protocol";
@@ -9,11 +9,13 @@ import { BEAT_MS, type Beat } from "@/lib/revealBeat";
 import { musicFor } from "@/lib/showMusic";
 import {
   currentMusic,
+  loadHostIntro,
   playBuzzIn,
   playDing,
   playDuplicate,
   playFanfare,
   playGameOver,
+  playHostIntro,
   playMusic,
   playOoh,
   playRoundStart,
@@ -35,8 +37,16 @@ export function useBoardSounds(state: RoomState | null, soundOn: boolean, beat: 
 
   // Music. Declared before the sound effects so that, when the game starts,
   // the lobby theme stops first and then the intro can begin.
-  const choice = state ? musicFor(state.game) : null;
+  const choice = state ? musicFor(state.game, state.welcomePlayedMs !== null) : null;
   const musicKind = choice?.kind ?? null;
+  const welcomePlayedMs = useRef(0);
+  useEffect(() => {
+    welcomePlayedMs.current = state?.welcomePlayedMs ?? 0;
+  });
+  // Download the welcome while people are joining, so it starts on time.
+  useEffect(() => {
+    if (soundOn && phase === "lobby") void loadHostIntro().catch(() => {});
+  }, [soundOn, phase]);
   const clockEnd = choice?.kind === "clock" ? choice.endsAt : null;
   useEffect(() => {
     if (!soundOn || !musicKind) {
@@ -48,6 +58,10 @@ export function useBoardSounds(state: RoomState | null, soundOn: boolean, beat: 
       stopMusic();
       const timer = setTimeout(() => playMusic("winner"), WINNER_MUSIC_DELAY_MS);
       return () => clearTimeout(timer);
+    }
+    if (musicKind === "hostIntro") {
+      void playHostIntro(welcomePlayedMs.current);
+      return;
     }
     playMusic(musicKind, clockEnd ? { endsAt: clockEnd } : {});
   }, [musicKind, clockEnd, soundOn]);

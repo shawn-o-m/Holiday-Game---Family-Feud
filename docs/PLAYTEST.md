@@ -12,7 +12,8 @@ Run through it once with the real TV, the host's device and two phones.
       the board goes full screen.
 - [ ] **Host screen** says "📺 TV is on, with sound 🔊".
 - [ ] **Phones.** Two phones scan the QR code, type names and pick different teams.
-- [ ] **Start the game.** The TV introduces both families, then the Round 1 card.
+- [ ] **Start the game.** The host's recorded welcome plays on the TV (about 40
+      seconds, or tap "Skip to round 1"). Then the TV introduces both families, then the Round 1 card.
 - [ ] **Face-off.** The face-off player buzzes on their phone. The TV makes the
       buzz-in sound and the host screen says who buzzed.
 - [ ] **Answers.** Tap a correct answer: "Survey says…", then the ding and applause.

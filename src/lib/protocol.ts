@@ -84,6 +84,11 @@ export interface RoomState {
   hostConnected: boolean;
   /** Does the TV's announcer voice read questions and call "Survey says!"? */
   voice: boolean;
+  /**
+   * While the host's recorded welcome plays (after "Start the game", before
+   * round 1): how many milliseconds of it have played. Otherwise null.
+   */
+  welcomePlayedMs: number | null;
   /** TV boards watching this room, and how many have their sound on. */
   tv: { boards: number; soundOn: number };
   game: PublicGameState;
@@ -98,6 +103,10 @@ export type HostAction =
   // The host buzzes in for a team (someone shouted, or their phone isn't working).
   | { type: "hostBuzz"; team: TeamId }
   | { type: "renameTeam"; team: TeamId; name: string }
+  // Start the show: the host's recorded welcome plays, then round 1 starts by itself.
+  | { type: "playWelcome" }
+  // Stop the welcome and go back to the lobby.
+  | { type: "cancelWelcome" }
   // Turn the TV's announcer voice on or off.
   | { type: "setVoice"; on: boolean };
 

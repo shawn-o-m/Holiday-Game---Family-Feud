@@ -18,6 +18,7 @@ import { FAMILY_MODES, type FamilyMode } from "@/lib/familyQuestions";
 import { useFamilyQuestions } from "@/lib/familyStore";
 import { FastRoundHost } from "./FastRoundHost";
 import { Scoreboard } from "./GameBoard";
+import { useSoundEnabled } from "./SoundButton";
 import { FaceoffClock } from "./ShowMoments";
 
 const STEPS: { phase: Phase[]; label: string }[] = [
@@ -45,7 +46,7 @@ export function HostControls({
   fastView?: HostFastView | null;
 }) {
   const { game } = state;
-  const guide = hostGuide(state);
+  const guide = hostGuide(state, useSoundEnabled());
   const line = hostLine(state);
   const [toast, setToast] = useState<Toast | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
