@@ -29,6 +29,11 @@ export const MAX_TEAM_NAME_LENGTH = 20;
 /** How many steps back the host can undo. */
 export const UNDO_LIMIT = 100;
 
+/** Length of public/audio/host-intro.mp3 (42.4 s) plus a moment for it to load. */
+export const WELCOME_MS = 42_900;
+/** A quick second tap on "Start the game" must not skip the welcome. */
+const DOUBLE_TAP_MS = 1500;
+
 interface Player extends PublicPlayer {
   /** Secret the player's phone keeps, so it can rejoin as the same player. */
   token: string;
@@ -42,6 +47,8 @@ interface Room {
   voice: boolean;
   /** Each TV board watching (by connection id), and whether its sound is on. */
   boards: Map<string, boolean>;
+  /** When the host's recorded welcome started playing (ms), or null. */
+  welcomeStartedAt: number | null;
   teams: Record<TeamId, { name: string }>;
   players: Player[];
   game: GameState;
@@ -87,6 +94,7 @@ export class RoomStore {
       hostConnected: true,
       boards: new Map(),
       voice: true,
+      welcomeStartedAt: null,
       teams: { A: { name: "Team Tinsel" }, B: { name: "Team Snowflake" } },
       players: [],
       game: createGame({ questions: this.questions }),
@@ -189,11 +197,52 @@ export class RoomStore {
     if (action.type === "undo") return this.undo(code);
     if (action.type === "renameTeam") return this.renameTeam(code, action.team, action.name);
     if (action.type === "setVoice") return this.setVoice(code, action.on);
+    if (action.type === "playWelcome") return this.playWelcome(code);
+    if (action.type === "cancelWelcome") return this.cancelWelcome(code);
+    if (action.type === "startGame") return this.startGame(code);
     if (action.type === "hostBuzz") return this.hostBuzz(code, action.team);
     if (action.type === "fastStartClock") return this.updateGame(code, { type: "fastStartClock", now: this.now() });
     // The server stamps the time, so the steal huddle clock agrees on every screen.
     if (action.type === "strike") return this.updateGame(code, { type: "strike", at: this.now() });
     return this.updateGame(code, action);
+  }
+
+  private playWelcome(code: string): Result<null> {
+    const room = this.rooms.get(code);
+    if (!room) return fail("That room doesn't exist anymore.");
+    if (room.game.phase !== "lobby") return fail("The game has already started.");
+    room.welcomeStartedAt ??= this.now();
+    this.touch(room);
+    return ok(null);
+  }
+
+  private cancelWelcome(code: string): Result<null> {
+    const room = this.rooms.get(code);
+    if (!room) return fail("That room doesn't exist anymore.");
+    room.welcomeStartedAt = null;
+    this.touch(room);
+    return ok(null);
+  }
+
+  /** Starts round 1 right away, skipping the rest of the welcome if it's playing. */
+  private startGame(code: string): Result<null> {
+    const room = this.rooms.get(code);
+    const startedAt = room?.welcomeStartedAt ?? null;
+    if (startedAt !== null && this.now() - startedAt < DOUBLE_TAP_MS) return ok(null);
+    const result = this.updateGame(code, { type: "startGame" });
+    if (result.ok && room) room.welcomeStartedAt = null;
+    return result;
+  }
+
+  /** Starts round 1 in every room whose welcome has finished. Returns their codes. */
+  finishWelcomes(): string[] {
+    const started: string[] = [];
+    for (const room of this.rooms.values()) {
+      if (room.welcomeStartedAt === null || this.now() - room.welcomeStartedAt < WELCOME_MS) continue;
+      if (this.startGame(room.code).ok) started.push(room.code);
+      else room.welcomeStartedAt = null;
+    }
+    return started;
   }
 
   /** Goes back one step. The event number keeps counting up so screens notice. */
@@ -204,6 +253,7 @@ export class RoomStore {
     if (!previous) return fail("There's nothing to undo.");
     previous.lastEvent = { seq: room.game.lastEvent.seq + 1, type: "undo" };
     room.game = previous;
+    room.welcomeStartedAt = null;
     this.touch(room);
     return ok(null);
   }
@@ -285,6 +335,7 @@ export class RoomStore {
       teams: structuredClone(room.teams),
       hostConnected: room.hostConnected,
       voice: room.voice,
+      welcomePlayedMs: room.welcomeStartedAt === null ? null : this.now() - room.welcomeStartedAt,
       tv: { boards: room.boards.size, soundOn: [...room.boards.values()].filter(Boolean).length },
       players: room.players.map(({ id, name, team, connected }) => ({ id, name, team, connected })),
       game: publicGame(room.game, room.players),

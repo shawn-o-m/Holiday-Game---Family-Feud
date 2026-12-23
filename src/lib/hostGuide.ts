@@ -23,7 +23,8 @@ export interface HostGuide {
   strikeActive: boolean;
 }
 
-export function hostGuide(state: RoomState): HostGuide {
+/** `soundHere`: this device is a backup speaker, so the welcome can be heard without the TV. */
+export function hostGuide(state: RoomState, soundHere = false): HostGuide {
   const { game, teams, players } = state;
   const name = (team: TeamId) => teams[team].name;
   const base = { actions: [] as GuideAction[], answersActive: false, strikeActive: false };
@@ -32,14 +33,31 @@ export function hostGuide(state: RoomState): HostGuide {
     case "lobby": {
       const countA = players.filter((p) => p.team === "A").length;
       const countB = players.filter((p) => p.team === "B").length;
-      const ready = countA > 0 && countB > 0;
+      if (state.welcomePlayedMs !== null) {
+        return {
+          ...base,
+          step: "Your welcome is playing",
+          instruction: "Round 1 starts by itself when it ends.",
+          actions: [
+            { label: "Skip to round 1", action: { type: "startGame" } },
+            { label: "Stop, not ready yet", action: { type: "cancelWelcome" } },
+          ],
+        };
+      }
+      const undecided = players.filter((p) => p.connected && !p.team).map((p) => p.name);
+      const bothTeams = countA > 0 && countB > 0;
+      const ready = bothTeams && undecided.length === 0;
+      const canHear = state.tv.soundOn > 0 || soundHere;
       return {
         ...base,
         step: "Get ready",
         instruction: ready
           ? `${name("A")} has ${countA} and ${name("B")} has ${countB}. Start when everyone's in!`
-          : "Waiting for players. Each team needs at least one person.",
-        actions: [{ label: "Start the game", action: { type: "startGame" }, primary: ready }],
+          : bothTeams
+            ? `Still picking a team: ${undecided.join(", ")}.`
+            : "Waiting for players. Each team needs at least one person.",
+        // With no sound on anywhere, go straight to round 1 instead of 40 silent seconds.
+        actions: [{ label: "Start the game", action: { type: canHear ? "playWelcome" : "startGame" }, primary: ready }],
       };
     }
 

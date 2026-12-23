@@ -8,7 +8,7 @@ export function statusLine(state: RoomState): string {
 
   switch (game.phase) {
     case "lobby":
-      return "Waiting for the host to start the game…";
+      return state.welcomePlayedMs !== null ? "The show is starting!" : "Waiting for the host to start the game…";
     case "faceoff": {
       const { turn, winner } = game.faceoff;
       if (winner) return `${name(winner)} won the face-off! Play or pass?`;

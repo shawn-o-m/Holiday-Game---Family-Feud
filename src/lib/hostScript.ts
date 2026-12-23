@@ -12,6 +12,8 @@ export function hostLine(state: RoomState): string | null {
 
   switch (game.phase) {
     case "lobby": {
+      // The recorded welcome says hello for the host.
+      if (state.tv.soundOn > 0 || state.welcomePlayedMs !== null) return null;
       const ready = players.some((p) => p.team === "A") && players.some((p) => p.team === "B");
       return ready
         ? `Welcome to Holiday Face-Off! Tonight it's ${name("A")} against ${name("B")}. Let's play!`

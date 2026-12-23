@@ -14,6 +14,10 @@ describe("musicFor", () => {
     expect(musicFor(view(started.data))).toBeNull();
   });
 
+  it("swaps the lobby theme for the host's welcome when the show starts", () => {
+    expect(musicFor(view(createGame()), true)).toEqual({ kind: "hostIntro" });
+  });
+
   it("plays the winner's theme when the game is over", () => {
     const over = { ...createGame(), phase: "gameOver" as const, round: 4 };
     expect(musicFor(view(over))).toEqual({ kind: "winner" });

@@ -39,6 +39,8 @@ export function parseHostAction(input: unknown): HostAction | null {
   const raw = input as Record<string, unknown>;
   switch (raw.type) {
     case "startGame":
+    case "playWelcome":
+    case "cancelWelcome":
     case "clearBuzz":
     case "strike":
     case "nextRound":
@@ -91,6 +93,7 @@ export function parseHostAction(input: unknown): HostAction | null {
 }
 
 export const ROOM_IDLE_LIMIT_MS = 2 * 60 * 60 * 1000; // 2 hours
+const WELCOME_CHECK_MS = 250;
 const CLEANUP_EVERY_MS = 10 * 60 * 1000; // 10 minutes
 
 export function registerSocketHandlers(io: GameServer, store: RoomStore = new RoomStore()) {
@@ -227,6 +230,11 @@ export function registerSocketHandlers(io: GameServer, store: RoomStore = new Ro
     });
   });
 
+  // When a host's welcome ends, round 1 starts by itself. The server keeps the
+  // time, so it still happens if the host's phone has gone to sleep.
+  const welcomes = setInterval(() => store.finishWelcomes().forEach(broadcast), WELCOME_CHECK_MS);
+  welcomes.unref();
+
   const cleanup = setInterval(() => {
     for (const code of store.removeIdleRooms(ROOM_IDLE_LIMIT_MS)) {
       io.to(code).emit("room:closed");
@@ -235,5 +243,9 @@ export function registerSocketHandlers(io: GameServer, store: RoomStore = new Ro
   }, CLEANUP_EVERY_MS);
   cleanup.unref(); // don't keep the process alive just for this timer
 
-  return { store, stop: () => clearInterval(cleanup) };
+  const stop = () => {
+    clearInterval(cleanup);
+    clearInterval(welcomes);
+  };
+  return { store, stop };
 }

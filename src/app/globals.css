@@ -1841,6 +1841,11 @@ html:has(.board) {
   animation: title-zoom 0.8s ease-out;
 }
 
+.show-welcome {
+  --team-color: var(--gold);
+  text-align: center;
+}
+
 .family-intro-players {
   list-style: none;
   padding: 0;

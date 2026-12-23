@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_PLAYERS, RoomStore, cleanPlayerName } from "./rooms";
+import { MAX_PLAYERS, RoomStore, WELCOME_MS, cleanPlayerName } from "./rooms";
 
 // A store with predictable codes, tokens and clock, so tests are repeatable.
 function makeStore(codes = ["GQZK", "BCDF", "HJKM"]) {
@@ -36,6 +36,36 @@ describe("RoomStore", () => {
     const { store } = makeStore(["GQZK", "GQZK", "BCDF"]);
     expect(store.createRoom().code).toBe("GQZK");
     expect(store.createRoom().code).toBe("BCDF"); // the duplicate was skipped
+  });
+
+  it("plays the host's welcome, then starts round 1 by itself", () => {
+    const { store, advance } = makeStore();
+    const { code } = store.createRoom();
+    expect(store.hostAction(code, { type: "playWelcome" }).ok).toBe(true);
+    store.hostAction(code, { type: "startGame" }); // an accidental double tap
+    advance(WELCOME_MS - 1);
+    expect(store.finishWelcomes()).toEqual([]);
+    expect(store.getState(code)).toMatchObject({ welcomePlayedMs: WELCOME_MS - 1, game: { phase: "lobby" } });
+    advance(1);
+    expect(store.finishWelcomes()).toEqual([code]);
+    expect(store.getState(code)).toMatchObject({ welcomePlayedMs: null, game: { phase: "faceoff", round: 1 } });
+    expect(store.finishWelcomes()).toEqual([]);
+    expect(store.hostAction(code, { type: "playWelcome" }).ok).toBe(false); // too late: the game is on
+  });
+
+  it("lets the host skip or stop the welcome", () => {
+    const { store, advance } = makeStore();
+    const { code } = store.createRoom();
+    store.hostAction(code, { type: "playWelcome" });
+    advance(3000);
+    store.hostAction(code, { type: "cancelWelcome" });
+    advance(WELCOME_MS);
+    expect(store.finishWelcomes()).toEqual([]);
+    expect(store.getState(code)).toMatchObject({ welcomePlayedMs: null, game: { phase: "lobby" } });
+    store.hostAction(code, { type: "playWelcome" });
+    advance(3000);
+    store.hostAction(code, { type: "startGame" });
+    expect(store.getState(code)).toMatchObject({ welcomePlayedMs: null, game: { phase: "faceoff" } });
   });
 
   it("lets a player join with a lowercase code and shows them in the state", () => {

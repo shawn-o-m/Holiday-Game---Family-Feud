@@ -9,6 +9,7 @@ function room(overrides: Partial<RoomState["game"]>, players: RoomState["players
     code: "GQZK",
     hostConnected: true,
     voice: true,
+    welcomePlayedMs: null,
     tv: { boards: 1, soundOn: 1 },
     players,
     teams: { A: { name: "Tinsel" }, B: { name: "Snowflake" } },
@@ -23,6 +24,22 @@ describe("hostGuide", () => {
     expect(hostGuide(room({ phase: "lobby" })).actions[0].primary).toBe(false);
     const ready = hostGuide(room({ phase: "lobby" }, [player("Ann", "A"), player("Bob", "B")]));
     expect(ready.actions[0]).toMatchObject({ label: "Start the game", primary: true });
+  });
+
+  it("starts with the welcome when it can be heard, and waits for everyone to pick a team", () => {
+    const both = [player("Ann", "A"), player("Bob", "B")];
+    const lobby = room({ phase: "lobby" }, both);
+    expect(hostGuide(lobby).actions[0].action).toEqual({ type: "playWelcome" });
+    const silent = { ...lobby, tv: { boards: 1, soundOn: 0 } };
+    expect(hostGuide(silent).actions[0].action).toEqual({ type: "startGame" });
+    expect(hostGuide(silent, true).actions[0].action).toEqual({ type: "playWelcome" });
+
+    const waiting = hostGuide(room({ phase: "lobby" }, [...both, { ...player("Cy", "A"), team: null }]));
+    expect(waiting.instruction).toBe("Still picking a team: Cy.");
+    expect(waiting.actions[0].primary).toBe(false);
+
+    const playing = hostGuide({ ...lobby, welcomePlayedMs: 5000 });
+    expect(playing.actions.map((a) => a.action.type)).toEqual(["startGame", "cancelWelcome"]);
   });
 
   it("walks through the face-off", () => {
