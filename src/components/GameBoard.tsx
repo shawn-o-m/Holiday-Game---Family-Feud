@@ -2,7 +2,7 @@
 import type { RoomState, TeamId } from "@/lib/protocol";
 import type { Beat } from "@/lib/revealBeat";
 import { statusLine } from "@/lib/status";
-import { answerCount, Spotlight } from "./ShowMoments";
+import { answerCount, Spotlight, StealHuddle } from "./ShowMoments";
 
 /** The TV board always shows 8 slots, like a real game-show board; unused ones stay blank. */
 const BOARD_SLOTS = 8;
@@ -48,6 +48,8 @@ export function GameBoard({ state, beat = null }: { state: RoomState; beat?: Bea
       </p>
       <h2 className="prompt">{game.prompt}</h2>
 
+      <div className="board-row">
+      <Podium state={state} team="A" />
       <ol className="answers">
         {slots.map((i) => {
           if (i >= game.slots.length) return <li key={`${i}-blank`} className="answer blank" aria-hidden="true" />;
@@ -66,6 +68,8 @@ export function GameBoard({ state, beat = null }: { state: RoomState; beat?: Bea
           );
         })}
       </ol>
+      <Podium state={state} team="B" />
+      </div>
 
       <div className="board-footer">
         <div className="strikes" aria-label={`${showStrikes} strikes`}>
@@ -81,7 +85,7 @@ export function GameBoard({ state, beat = null }: { state: RoomState; beat?: Bea
           ))}
         </div>
 
-        <Spotlight state={state} />
+        {game.phase === "steal" && game.stealEndsAt ? <StealHuddle state={state} /> : <Spotlight state={state} />}
       </div>
       <p className={`status-banner phase-${game.phase}`}>{statusLine(state)}</p>
 
@@ -98,5 +102,37 @@ export function GameBoard({ state, beat = null }: { state: RoomState; beat?: Bea
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * A family's "podium" beside the board, like the family lineups on the show:
+ * every player's name, with whoever is up lit in the team color.
+ */
+export function Podium({ state, team }: { state: RoomState; team: TeamId }) {
+  const { game, teams, players } = state;
+  const roster = players.filter((p) => p.team === team);
+  const stealing = game.phase === "steal" && game.controllingTeam !== null && game.controllingTeam !== team;
+  const lit = (name: string): "answering" | "up" | null => {
+    if (stealing) return "up"; // the whole family huddles
+    if (game.phase === "faceoff" && !game.faceoff.winner && game.faceoffPlayers[team] === name) {
+      const answering = game.faceoff.turn === team || game.buzz?.team === team;
+      return answering ? "answering" : "up";
+    }
+    if (game.phase === "play" && game.controllingTeam === team && game.upNext === name) return "answering";
+    return null;
+  };
+  return (
+    <ul className={`podium team-${team}`} aria-label={`${teams[team].name} players`}>
+      {roster.map((p) => {
+        const state = lit(p.name);
+        return (
+          <li key={p.id} className={`podium-player ${state ?? ""} ${p.connected ? "" : "away"}`}>
+            {state === "answering" && <span aria-hidden="true">🎤 </span>}
+            {p.name}
+          </li>
+        );
+      })}
+    </ul>
   );
 }

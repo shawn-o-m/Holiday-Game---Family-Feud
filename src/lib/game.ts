@@ -10,7 +10,7 @@
 import { applyFastAction, createFastRound, FAST_QUESTIONS, type FastAction, type FastEvent, type FastRound } from "./fastRound";
 import type { Result, TeamId } from "./protocol";
 import type { FamilyMode } from "./familyQuestions";
-import { QUESTION_BANK, type Question } from "./questions";
+import { MAX_ANSWERS, QUESTION_BANK, type Question } from "./questions";
 
 export type Phase = "lobby" | "faceoff" | "play" | "steal" | "roundOver" | "gameOver" | "fastRound";
 
@@ -52,6 +52,8 @@ export interface GameState {
   faceoffSeconds: number;
   /** The bonus game after the main game, once it starts. */
   fast: FastRound | null;
+  /** When the stealing team's huddle time runs out (server time, ms), or null. */
+  stealEndsAt: number | null;
   /** True during the sudden-death round. */
   suddenDeath: boolean;
   /** Set when sudden death decides the game (otherwise the higher score wins). */
@@ -71,6 +73,26 @@ export interface FaceoffState {
   winner: TeamId | null;
   /** When the buzzer's answer time runs out (server time, ms), or null with no clock. */
   clockEndsAt: number | null;
+  /**
+   * How many pairs have both missed this round. Like on the show, the next
+   * teammates then answer in turn (no buzzers), starting with `starter`'s team.
+   */
+  misses: number;
+  /** The team that buzzed first this round. */
+  starter: TeamId | null;
+}
+
+/** Seconds the stealing team gets to huddle before the host asks for their answer. */
+export const STEAL_SECONDS = 15;
+
+/**
+ * Like on the show, later rounds have fewer answers on the board: the most
+ * popular ones are kept. Rounds 1 and 2 show them all.
+ */
+export function answersForRound(round: number): number {
+  if (round >= 4) return 4;
+  if (round === 3) return 5;
+  return MAX_ANSWERS;
 }
 
 /** Seconds a player has to answer after buzzing in. 0 turns the clock off. */
@@ -98,7 +120,7 @@ export type GameAction =
   | { type: "useFamilyQuestions"; questions: Question[]; mode: FamilyMode }
   | { type: "clearBuzz" }
   | { type: "reveal"; index: number }
-  | { type: "strike" }
+  | { type: "strike"; at?: number }
   | { type: "giveControl"; team: TeamId }
   | { type: "playOrPass"; choice: "play" | "pass" }
   | { type: "nextRound" }
@@ -108,7 +130,7 @@ export type GameAction =
   | { type: "startFastRound"; team?: TeamId }
   | FastAction;
 
-const emptyFaceoff = (): FaceoffState => ({ turn: null, answers: {}, winner: null, clockEndsAt: null });
+const emptyFaceoff = (): FaceoffState => ({ turn: null, answers: {}, winner: null, clockEndsAt: null, misses: 0, starter: null });
 
 /**
  * Works out the face-off after a team answers. The classic rules:
@@ -127,7 +149,10 @@ export function decideFaceoff(f: FaceoffState): FaceoffState {
   if (theirs === undefined) return { ...next, turn: other };
   // Both have answered now.
   const rank = (a: number | "miss" | undefined) => (typeof a === "number" ? a : Infinity);
-  if (rank(mine) === Infinity && rank(theirs) === Infinity) return emptyFaceoff(); // both missed
+  if (rank(mine) === Infinity && rank(theirs) === Infinity) {
+    // Both missed: the next teammates answer, starting with the team that buzzed first.
+    return { ...emptyFaceoff(), misses: f.misses + 1, starter: f.starter, turn: f.starter };
+  }
   return { ...next, winner: rank(mine) < rank(theirs) ? team : other, turn: null };
 }
 
@@ -203,6 +228,7 @@ export function createGame(
     winningScore: options.winningScore ?? DEFAULT_WINNING_SCORE,
     faceoffSeconds: DEFAULT_FACEOFF_SECONDS,
     fast: null,
+    stealEndsAt: null,
     suddenDeath: false,
     winner: null,
     family: { questions: [], mode: "off" },
@@ -252,12 +278,14 @@ export function applyAction(
   };
 
   // Puts the next question on the board. Returns false if there are none left.
-  const loadNextQuestion = (): boolean => {
+  const loadNextQuestion = (round: number): boolean => {
     const id = s.upcoming.shift();
     const found = pool.find((q) => q.id === id);
     if (!found) return false;
     // Sudden death plays for the #1 answer only, so it's the only one on the board.
-    const question = s.suddenDeath ? { ...found, answers: found.answers.slice(0, 1) } : found;
+    // Later rounds keep only the most popular answers, like on the show.
+    const keep = s.suddenDeath ? 1 : answersForRound(round);
+    const question = found.answers.length > keep ? { ...found, answers: found.answers.slice(0, keep) } : found;
     s.question = question;
     s.revealed = question.answers.map(() => false);
     s.bank = 0;
@@ -266,6 +294,7 @@ export function applyAction(
     s.controllingTeam = null;
     s.buzz = null;
     s.faceoff = emptyFaceoff();
+    s.stealEndsAt = null;
     s.roundResult = null;
     s.phase = "faceoff";
     return true;
@@ -273,7 +302,7 @@ export function applyAction(
 
   // Moves to the next round, or ends the game if there are no questions left.
   const startNextRound = () => {
-    if (!loadNextQuestion()) {
+    if (!loadNextQuestion(s.round + 1)) {
       s.phase = "gameOver";
       event("end");
       return;
@@ -293,8 +322,9 @@ export function applyAction(
       if (s.phase !== "faceoff") return fail("Buzzers only work during the face-off.");
       if (s.buzz) return fail("Someone already buzzed in.");
       if (s.faceoff.winner) return fail("The face-off is already decided.");
+      if (s.faceoff.turn) return fail("Someone is already answering.");
       s.buzz = { playerId: action.playerId, team: action.team };
-      s.faceoff = { ...emptyFaceoff(), turn: action.team };
+      s.faceoff = { ...emptyFaceoff(), turn: action.team, starter: action.team, misses: s.faceoff.misses };
       if (s.faceoffSeconds > 0 && action.at !== undefined) s.faceoff.clockEndsAt = action.at + s.faceoffSeconds * 1000;
       event("buzz");
       return done();
@@ -311,7 +341,7 @@ export function applyAction(
     case "clearBuzz": {
       if (s.phase !== "faceoff") return fail("Buzzers only work during the face-off.");
       s.buzz = null;
-      s.faceoff = emptyFaceoff();
+      s.faceoff = { ...emptyFaceoff(), misses: s.faceoff.misses };
       event("buzz");
       return done();
     }
@@ -355,8 +385,14 @@ export function applyAction(
         s.faceoffStrikes += 1;
         if (s.faceoff.turn) {
           s.faceoff.answers[s.faceoff.turn] = "miss";
+          const before = s.faceoff.misses;
           s.faceoff = decideFaceoff(s.faceoff);
-          if (!s.faceoff.turn && !s.faceoff.winner) s.buzz = null; // both missed: next pair buzzes
+          if (s.faceoff.misses > before) {
+            // Both missed. Normally the next teammates answer in turn; in
+            // sudden death the next pair buzzes in again.
+            s.buzz = null;
+            if (s.suddenDeath) s.faceoff.turn = null;
+          }
         }
         event("strike");
         settleSuddenDeath();
@@ -366,7 +402,10 @@ export function applyAction(
         s.turns[s.controllingTeam!] += 1;
         s.strikes += 1;
         event("strike");
-        if (s.strikes >= STRIKES_TO_LOSE_CONTROL) s.phase = "steal";
+        if (s.strikes >= STRIKES_TO_LOSE_CONTROL) {
+          s.phase = "steal";
+          s.stealEndsAt = action.at !== undefined ? action.at + STEAL_SECONDS * 1000 : null;
+        }
         return done();
       }
       if (s.phase === "steal") {
@@ -404,7 +443,7 @@ export function applyAction(
         return fail("You can only skip the question during a round.");
       }
       // The round number and scores stay; the bank and board reset with a new question.
-      if (!loadNextQuestion()) return fail("There are no more questions to swap in.");
+      if (!loadNextQuestion(s.round)) return fail("There are no more questions to swap in.");
       event("skip");
       return done();
     }
@@ -448,6 +487,7 @@ export function applyAction(
     case "fastStartClock":
     case "fastAnswer":
     case "fastDuplicate":
+    case "fastPass":
     case "fastTimeUp":
     case "fastRevealNext": {
       if (s.phase !== "fastRound" || !s.fast) return fail("The Fast Round hasn't started.");

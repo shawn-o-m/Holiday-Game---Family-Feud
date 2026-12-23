@@ -3,7 +3,9 @@ import {
   applyAction,
   createGame,
   isGameDecided,
+  answersForRound,
   roundMultiplier,
+  STEAL_SECONDS,
   type GameAction,
   type GameState,
 } from "./game";
@@ -256,10 +258,21 @@ describe("guided face-off", () => {
     expect(s.faceoff.winner).toBe("B");
   });
 
-  it("resets the buzzers when both teams miss", () => {
-    const s = play(newGame(), start, buzz("A"), strike, strike);
-    expect(s.faceoff).toEqual({ turn: null, answers: {}, winner: null, clockEndsAt: null });
+  it("when both miss, the next teammates answer in turn, starting with the team that buzzed", () => {
+    let s = play(newGame(), start, buzz("B"), strike, strike);
+    expect(s.faceoff).toEqual({ turn: "B", answers: {}, winner: null, clockEndsAt: null, misses: 1, starter: "B" });
     expect(s.buzz).toBeNull();
+    expect(refused(s, buzz("A"))).toMatch(/already answering/);
+    // B's next player misses too, then A's next player finds an answer: A wins the face-off.
+    s = play(s, strike);
+    expect(s.faceoff.turn).toBe("A");
+    s = play(s, reveal(2));
+    expect(s.faceoff.winner).toBe("A");
+  });
+
+  it("the host can still clear the buzzers so the next pair buzzes in", () => {
+    const s = play(newGame(), start, buzz("A"), strike, strike, { type: "clearBuzz" });
+    expect(s.faceoff).toMatchObject({ turn: null, misses: 1 });
     expect(play(s, buzz("B")).faceoff.turn).toBe("B");
   });
 
@@ -327,6 +340,40 @@ describe("family questions", () => {
     expect(refused(newGame(), { type: "useFamilyQuestions", questions: [], mode: "only" })).toMatch(/no family questions/);
     const started = play(newGame(), start);
     expect(refused(started, { type: "useFamilyQuestions", questions: family, mode: "first" })).toMatch(/before the game/);
+  });
+});
+
+describe("show details", () => {
+  it("shows fewer answers in later rounds, keeping the most popular", () => {
+    expect([1, 2, 3, 4, 5].map(answersForRound)).toEqual([8, 8, 5, 4, 4]);
+    const eight: Question[] = Array.from({ length: 6 }, (_, i) => ({
+      id: `e${i}`,
+      prompt: `Q${i}`,
+      answers: Array.from({ length: 8 }, (_, j) => ({ text: `A${j}`, points: 20 - j })),
+    }));
+    let s = createGame({ questions: eight, random: () => 0.5 });
+    const step = (g: GameState, a: GameAction) => {
+      const r = applyAction(g, a, eight);
+      if (!r.ok) throw new Error(r.error);
+      return r.data;
+    };
+    s = step(s, { type: "startGame" });
+    const counts = [s.question!.answers.length];
+    for (let round = 2; round <= 4; round++) {
+      s = step(s, { type: "adjustScore", team: "A", delta: 1 }); // keep someone from winning by accident
+      s = { ...s, phase: "roundOver" };
+      s = step(s, { type: "nextRound" });
+      counts.push(s.question!.answers.length);
+    }
+    expect(counts).toEqual([8, 8, 5, 4]);
+    expect(s.question!.answers[0].text).toBe("A0");
+  });
+
+  it("starts a 15 second huddle clock when the steal begins", () => {
+    const strikeAt = (at: number): GameAction => ({ type: "strike", at });
+    const s = play(newGame(), start, reveal(0), control("A"), strikeAt(1), strikeAt(2), strikeAt(5000));
+    expect(s.phase).toBe("steal");
+    expect(s.stealEndsAt).toBe(5000 + STEAL_SECONDS * 1000);
   });
 });
 

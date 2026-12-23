@@ -47,6 +47,7 @@ export function parseHostAction(input: unknown): HostAction | null {
     case "undo":
     case "fastStartClock":
     case "fastDuplicate":
+    case "fastPass":
     case "fastTimeUp":
     case "fastRevealNext":
       return { type: raw.type };
@@ -56,6 +57,8 @@ export function parseHostAction(input: unknown): HostAction | null {
       return isTeam(raw.team) && Number.isInteger(raw.delta)
         ? { type: "adjustScore", team: raw.team, delta: raw.delta as number }
         : null;
+    case "setVoice":
+      return typeof raw.on === "boolean" ? { type: "setVoice", on: raw.on } : null;
     case "renameTeam":
       return isTeam(raw.team) && typeof raw.name === "string"
         ? { type: "renameTeam", team: raw.team, name: raw.name }

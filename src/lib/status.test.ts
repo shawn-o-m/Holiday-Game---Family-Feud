@@ -8,6 +8,7 @@ function room(overrides: Partial<RoomState["game"]>): RoomState {
   return {
     code: "GQZK",
     hostConnected: true,
+    voice: true,
     tv: { boards: 1, soundOn: 1 },
     players: [],
     teams: { A: { name: "Team Tinsel" }, B: { name: "Team Snowflake" } },
@@ -23,17 +24,17 @@ describe("statusLine", () => {
         room({
           phase: "faceoff",
           buzz: { playerId: "1", name: "Bob", team: "B" },
-          faceoff: { turn: "B", winner: null, clockEndsAt: null },
+          faceoff: { turn: "B", winner: null, clockEndsAt: null, misses: 0 },
         }),
       ),
     ).toBe("Bob buzzed in first!");
     expect(
-      statusLine(room({ phase: "faceoff", faceoffPlayers: { A: "Ann", B: "Bob" }, faceoff: { turn: "A", winner: null, clockEndsAt: null } })),
+      statusLine(room({ phase: "faceoff", faceoffPlayers: { A: "Ann", B: "Bob" }, faceoff: { turn: "A", winner: null, clockEndsAt: null, misses: 0 } })),
     ).toBe("Ann, your answer for Team Tinsel?");
     expect(statusLine(room({ phase: "faceoff", faceoffPlayers: { A: "Ann", B: "Bob" } }))).toBe(
       "Face-off: Ann vs Bob! Buzz in first.",
     );
-    expect(statusLine(room({ phase: "faceoff", faceoff: { turn: null, winner: "B", clockEndsAt: null } }))).toBe(
+    expect(statusLine(room({ phase: "faceoff", faceoff: { turn: null, winner: "B", clockEndsAt: null, misses: 0 } }))).toBe(
       "Team Snowflake won the face-off! Play or pass?",
     );
     expect(statusLine(room({ phase: "play", controllingTeam: "A" }))).toBe("Team Tinsel is playing.");

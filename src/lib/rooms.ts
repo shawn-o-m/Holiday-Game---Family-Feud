@@ -38,6 +38,8 @@ interface Room {
   code: string;
   hostToken: string;
   hostConnected: boolean;
+  /** Is the TV's announcer voice on? */
+  voice: boolean;
   /** Each TV board watching (by connection id), and whether its sound is on. */
   boards: Map<string, boolean>;
   teams: Record<TeamId, { name: string }>;
@@ -84,6 +86,7 @@ export class RoomStore {
       hostToken: this.makeToken(),
       hostConnected: true,
       boards: new Map(),
+      voice: true,
       teams: { A: { name: "Team Tinsel" }, B: { name: "Team Snowflake" } },
       players: [],
       game: createGame({ questions: this.questions }),
@@ -185,8 +188,11 @@ export class RoomStore {
   hostAction(code: string, action: HostAction): Result<null> {
     if (action.type === "undo") return this.undo(code);
     if (action.type === "renameTeam") return this.renameTeam(code, action.team, action.name);
+    if (action.type === "setVoice") return this.setVoice(code, action.on);
     if (action.type === "hostBuzz") return this.hostBuzz(code, action.team);
     if (action.type === "fastStartClock") return this.updateGame(code, { type: "fastStartClock", now: this.now() });
+    // The server stamps the time, so the steal huddle clock agrees on every screen.
+    if (action.type === "strike") return this.updateGame(code, { type: "strike", at: this.now() });
     return this.updateGame(code, action);
   }
 
@@ -198,6 +204,14 @@ export class RoomStore {
     if (!previous) return fail("There's nothing to undo.");
     previous.lastEvent = { seq: room.game.lastEvent.seq + 1, type: "undo" };
     room.game = previous;
+    this.touch(room);
+    return ok(null);
+  }
+
+  private setVoice(code: string, on: boolean): Result<null> {
+    const room = this.rooms.get(code);
+    if (!room) return fail("That room doesn't exist anymore.");
+    room.voice = on;
     this.touch(room);
     return ok(null);
   }
@@ -270,6 +284,7 @@ export class RoomStore {
       code: room.code,
       teams: structuredClone(room.teams),
       hostConnected: room.hostConnected,
+      voice: room.voice,
       tv: { boards: room.boards.size, soundOn: [...room.boards.values()].filter(Boolean).length },
       players: room.players.map(({ id, name, team, connected }) => ({ id, name, team, connected })),
       game: publicGame(room.game, room.players),
@@ -321,11 +336,18 @@ export function publicGame(game: GameState, players: PublicPlayer[]): PublicGame
       name: buzzer ? buzzer.name : "Someone",
       team: game.buzz.team,
     },
-    faceoff: { turn: game.faceoff.turn, winner: game.faceoff.winner, clockEndsAt: game.faceoff.clockEndsAt },
+    faceoff: {
+      turn: game.faceoff.turn,
+      winner: game.faceoff.winner,
+      clockEndsAt: game.faceoff.clockEndsAt,
+      misses: game.faceoff.misses,
+    },
+    stealEndsAt: game.phase === "steal" ? game.stealEndsAt : null,
     faceoffSeconds: game.faceoffSeconds,
     faceoffPlayers: {
-      A: inRound ? pick("A", game.round - 1) : null,
-      B: inRound ? pick("B", game.round - 1) : null,
+      // After a pair both miss, the next teammates step up.
+      A: inRound ? pick("A", game.round - 1 + game.faceoff.misses) : null,
+      B: inRound ? pick("B", game.round - 1 + game.faceoff.misses) : null,
     },
     upNext:
       game.phase === "play" && game.controllingTeam

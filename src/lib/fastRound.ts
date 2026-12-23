@@ -23,8 +23,14 @@ export interface FastRound {
   /** 0 for player 1, 1 for player 2. */
   turn: 0 | 1;
   players: [string | null, string | null];
-  /** answers[player][question]: the matching survey answer's index, or null for no match / no time. */
+  /** answers[player][question]: the matching survey answer's index, or null for no match / no time / not yet. */
   answers: [(number | null)[], (number | null)[]];
+  /**
+   * The current player's questions still to answer, in order: the first is
+   * being asked now. Passing moves it to the back, so the player can come
+   * back to it if there's time, like on the show.
+   */
+  pending: number[];
   stage: FastStage;
   /** When the clock runs out, in milliseconds since 1970 (server time). */
   clockEndsAt: number | null;
@@ -37,10 +43,14 @@ export type FastAction =
   | { type: "fastStartClock"; now: number }
   | { type: "fastAnswer"; index: number | null }
   | { type: "fastDuplicate" }
+  | { type: "fastPass" }
   | { type: "fastTimeUp" }
   | { type: "fastRevealNext" };
 
-export type FastEvent = "fastPlayer" | "fastClock" | "fastAnswer" | "fastDuplicate" | "fastTimeUp" | "fastReveal" | "fastWin" | "fastEnd";
+export type FastEvent = "fastPlayer" | "fastClock" | "fastAnswer" | "fastPass" | "fastDuplicate" | "fastTimeUp" | "fastReveal" | "fastWin" | "fastEnd";
+
+const allQuestions = () => Array.from({ length: FAST_QUESTIONS }, (_, q) => q);
+const noAnswers = (): (number | null)[] => Array.from({ length: FAST_QUESTIONS }, () => null);
 
 export function createFastRound(team: TeamId, questions: Question[]): FastRound {
   return {
@@ -48,7 +58,8 @@ export function createFastRound(team: TeamId, questions: Question[]): FastRound 
     questions,
     turn: 0,
     players: [null, null],
-    answers: [[], []],
+    answers: [noAnswers(), noAnswers()],
+    pending: allQuestions(),
     stage: "pickPlayer",
     clockEndsAt: null,
     shown: 0,
@@ -105,15 +116,25 @@ export function applyFastAction(f: FastRound, action: FastAction): Result<{ fast
 
     case "fastAnswer": {
       if (s.stage !== "answering") return fail("Start the clock first.");
-      const q = s.answers[s.turn].length;
+      const q = s.pending[0];
       const question = s.questions[q];
+      if (!question) return fail("Every question has an answer.");
       if (action.index !== null && !question.answers[action.index]) return fail("That answer isn't on the list.");
       if (s.turn === 1 && action.index !== null && s.answers[0][q] === action.index) {
         return fail("Player 1 already said that. Ask for another answer.");
       }
-      s.answers[s.turn].push(action.index);
-      if (s.answers[s.turn].length === FAST_QUESTIONS) finishAnswering(s);
+      s.answers[s.turn][q] = action.index;
+      s.pending.shift();
+      if (s.pending.length === 0) finishAnswering(s);
       return ok("fastAnswer");
+    }
+
+    case "fastPass": {
+      if (s.stage !== "answering") return fail("Start the clock first.");
+      if (s.pending.length < 2) return fail("That's the last question. Tap an answer or No match.");
+      // Come back to it later, if there's time.
+      s.pending.push(s.pending.shift()!);
+      return ok("fastPass");
     }
 
     case "fastDuplicate": {
@@ -123,7 +144,8 @@ export function applyFastAction(f: FastRound, action: FastAction): Result<{ fast
 
     case "fastTimeUp": {
       if (s.stage !== "answering") return fail("The clock isn't running.");
-      while (s.answers[s.turn].length < FAST_QUESTIONS) s.answers[s.turn].push(null);
+      // Questions with no answer yet stay at "no answer".
+      s.pending = [];
       finishAnswering(s);
       return ok("fastTimeUp");
     }
@@ -134,6 +156,7 @@ export function applyFastAction(f: FastRound, action: FastAction): Result<{ fast
         // Player 1's answers have all been seen: cover them and bring in player 2.
         s.turn = 1;
         s.shown = 0;
+        s.pending = allQuestions();
         s.stage = "pickPlayer";
         return ok("fastPlayer");
       }
@@ -170,6 +193,8 @@ export interface PublicFastRound {
   prompt: string | null;
   /** How many questions the current player has answered. */
   answered: number;
+  /** While answering: which question (0-4) is being asked now. */
+  current: number | null;
   /** rows[question][player]: the answer once showing, otherwise null. */
   rows: [FastCell, FastCell][];
   total: number;
@@ -180,7 +205,8 @@ export interface PublicFastRound {
 export type FastCell = { text: string; points: number } | null;
 
 export function publicFastRound(f: FastRound): PublicFastRound {
-  const answered = f.answers[f.turn].length;
+  const answered = FAST_QUESTIONS - f.pending.length;
+  const current = f.stage === "answering" ? (f.pending[0] ?? null) : null;
   const cell = (p: 0 | 1, q: number): FastCell => {
     if (!isShown(f, p, q)) return null;
     const index = f.answers[p][q];
@@ -195,8 +221,9 @@ export function publicFastRound(f: FastRound): PublicFastRound {
     players: f.players,
     stage: f.stage,
     clockEndsAt: f.clockEndsAt,
-    prompt: f.stage === "answering" ? (f.questions[answered]?.prompt ?? null) : null,
+    prompt: current === null ? null : f.questions[current].prompt,
     answered,
+    current,
     rows: f.questions.map((_, q) => [cell(0, q), cell(1, q)]),
     total,
     target: FAST_TARGET,
