@@ -5,7 +5,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { FastRoundBoard } from "@/components/FastRoundBoard";
 import { FaceoffClock } from "@/components/ShowMoments";
-import { Scoreboard } from "@/components/GameBoard";
+import { PhoneBoard, Scoreboard } from "@/components/GameBoard";
+import { useRevealBeat } from "@/components/useRevealBeat";
 import { TeamColumns } from "@/components/TeamColumns";
 import { enableSound, playBuzzIn } from "@/lib/sound";
 import { CheerBar } from "@/components/Cheers";
@@ -115,6 +116,8 @@ export function PlayScreen() {
   useEffect(() => {
     if (myTurn) navigator.vibrate?.([150, 80, 150]);
   }, [myTurn]);
+  // Same "survey says…" pause as the TV, so the phone board never spoils a reveal.
+  const beat = useRevealBeat(state?.game ?? null);
 
   const buzz = async () => {
     // Turn sound on right away, while the tap is still "fresh". iPhones only
@@ -151,6 +154,7 @@ export function PlayScreen() {
     // everyone else sees who is up instead of a buzzer that would fail.
     const facingOff = me?.team ? game.faceoffPlayers[me.team] : null;
     const iFaceOff = facingOff === null || facingOff === me?.name;
+    const buzzerLive = game.buzz === null && game.faceoff.winner === null;
     const iAmUp = game.phase === "play" && game.controllingTeam === me?.team && game.upNext === me?.name;
     return (
       <main className="screen phone">
@@ -160,25 +164,28 @@ export function PlayScreen() {
         <Scoreboard state={state} />
         {game.prompt && <h2 className="prompt small">{game.prompt}</h2>}
 
+        {/* The buzzer comes first, right under the question, so it's easy to find. */}
         {game.phase === "faceoff" && me?.team && iFaceOff && (
-          <>
-            <p className="your-turn">You&apos;re facing off!</p>
+          <div className="buzzer-zone">
             {/* After a pair both miss, teammates answer in turn: no buzzing. */}
             {game.faceoff.turn && !game.buzz ? (
               <p className="your-turn">
                 {game.faceoff.turn === me.team ? "Your turn: say your answer out loud!" : "Wait for your turn…"}
               </p>
             ) : (
-              <button
-                className={`buzzer ${iBuzzed ? "won" : ""}`}
-                disabled={game.buzz !== null || game.faceoff.winner !== null}
-                onClick={buzz}
-              >
-                {iBuzzed ? "You're first!" : game.buzz ? "Too late!" : "BUZZ"}
-              </button>
+              <>
+                <p className="your-turn">You&apos;re facing off!</p>
+                <button
+                  className={`buzzer ${iBuzzed ? "won" : ""} ${buzzerLive ? "live" : ""}`}
+                  disabled={!buzzerLive}
+                  onClick={buzz}
+                >
+                  {iBuzzed ? "You're first!" : game.buzz ? "Too late!" : "BUZZ"}
+                </button>
+              </>
             )}
             {iBuzzed && <FaceoffClock endsAt={game.faceoff.clockEndsAt} />}
-          </>
+          </div>
         )}
         {game.phase === "faceoff" && me?.team && !iFaceOff && facingOff && (
           <p className="hint">
@@ -187,8 +194,8 @@ export function PlayScreen() {
         )}
         {iAmUp && <p className="your-turn">You&apos;re up! Give your answer.</p>}
 
+        <PhoneBoard state={state} beat={beat} />
         <p className="status-banner">{statusLine(state)}</p>
-        {game.phase === "play" && <p className="hint">Strikes: {"✕".repeat(game.strikes) || "none"}</p>}
         {!me?.team && (
           <>
             <p className="hint">The game has started. Pick a team to jump in:</p>

@@ -106,6 +106,51 @@ export function GameBoard({ state, beat = null }: { state: RoomState; beat?: Bea
 }
 
 /**
+ * The live board on each player's phone: revealed answers, strikes and the
+ * round, so people at the back of the room can follow along. Like the TV, it
+ * keeps an answer covered during the "survey says…" beat so phones don't spoil it.
+ */
+export function PhoneBoard({ state, beat = null }: { state: RoomState; beat?: Beat | null }) {
+  const { game } = state;
+  const strikes = game.phase === "play" || game.phase === "steal" ? game.strikes : 0;
+  const covered = beat?.kind === "reveal" ? beat.index : -1;
+  const shownStrikes = beat?.kind === "strike" ? Math.max(0, strikes - 1) : strikes;
+  return (
+    <section className="phone-board" aria-label="The board">
+      <p className="phone-board-label">
+        {game.suddenDeath ? "Sudden death" : `Round ${game.round}`}
+        {game.multiplier > 1 && ` · ${game.multiplier === 2 ? "Double" : "Triple"} points`}
+        {` · ${answerCount(game.slots.length)}`}
+      </p>
+      <ol className={`phone-answers ${game.slots.length > 4 ? "two-columns" : ""}`}>
+        {game.slots.map((s, i) => {
+          const slot = i === covered ? null : s;
+          return slot ? (
+            <li key={`${i}-shown`} className="phone-answer revealed">
+              <span className="phone-answer-text">{slot.text}</span>
+              <span className="phone-answer-points">{slot.points}</span>
+            </li>
+          ) : (
+            <li key={`${i}-hidden`} className={`phone-answer hidden ${i === covered ? "suspense" : ""}`}>
+              {i + 1}
+            </li>
+          );
+        })}
+      </ol>
+      {(game.phase === "play" || game.phase === "steal") && (
+        <p className="phone-strikes" aria-label={`${shownStrikes} strikes`}>
+          {[0, 1, 2].map((i) => (
+            <span key={i} className={i < shownStrikes ? "strike on" : "strike"}>
+              ✕
+            </span>
+          ))}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/**
  * A family's "podium" beside the board, like the family lineups on the show:
  * every player's name, with whoever is up lit in the team color.
  */
