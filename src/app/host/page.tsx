@@ -104,6 +104,13 @@ export default function HostPage() {
       )}
       <TvStatus state={state} />
       <HostSpeaker state={state} />
+      <button
+        className={`host-speaker ${state.voice ? "on" : ""}`}
+        onClick={() => getSocket().emitWithAck("host:action", { type: "setVoice", on: !state.voice })}
+        aria-pressed={state.voice}
+      >
+        {state.voice ? "🗣️ TV announcer reads the questions (tap to turn off)" : "🗣️ Turn on the TV announcer voice"}
+      </button>
       <HostControls state={state} question={question} fastView={fastView} />
 
       <button className="button button-secondary small" onClick={startNewRoom}>

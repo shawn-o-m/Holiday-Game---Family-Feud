@@ -15,6 +15,8 @@
 // Browsers only allow sound after the person taps or clicks the page, so
 // nothing plays until enableSound() is called from a tap.
 
+import { unlockSpeech } from "./voice";
+
 type Wave = OscillatorType;
 
 const STORAGE_KEY = "hfo-sound";
@@ -152,6 +154,7 @@ export function enableSound(): void {
     noise = makeNoise(ctx);
   }
   void ctx.resume().catch(() => {});
+  unlockSpeech(); // the announcer voice also needs a tap in some browsers
   enabled = true;
   localStorage.setItem(STORAGE_KEY, "on");
   listeners.forEach((l) => l());

@@ -8,6 +8,7 @@ function room(overrides: Partial<RoomState["game"]>, players: RoomState["players
   return {
     code: "GQZK",
     hostConnected: true,
+    voice: true,
     tv: { boards: 1, soundOn: 1 },
     players,
     teams: { A: { name: "Tinsel" }, B: { name: "Snowflake" } },
@@ -40,13 +41,13 @@ describe("hostGuide", () => {
       room({
         phase: "faceoff",
         buzz: { playerId: "x", name: "Bob", team: "B" },
-        faceoff: { turn: "B", winner: null, clockEndsAt: null },
+        faceoff: { turn: "B", winner: null, clockEndsAt: null, misses: 0 },
       }),
     );
     expect(buzzed.instruction).toMatch(/^Bob buzzed in first/);
     expect(buzzed.strikeActive).toBe(true);
 
-    const won = hostGuide(room({ phase: "faceoff", faceoff: { turn: null, winner: "B", clockEndsAt: null } }));
+    const won = hostGuide(room({ phase: "faceoff", faceoff: { turn: null, winner: "B", clockEndsAt: null, misses: 0 } }));
     expect(won.actions.map((a) => a.action)).toEqual([
       { type: "playOrPass", choice: "play" },
       { type: "playOrPass", choice: "pass" },

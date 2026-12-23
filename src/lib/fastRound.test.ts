@@ -22,6 +22,24 @@ const answers = (...indexes: (number | null)[]): FastAction[] => indexes.map((in
 const reveal = (n: number): FastAction[] => Array.from({ length: n }, () => ({ type: "fastRevealNext" }));
 
 describe("Fast Round", () => {
+  it("lets a player pass and come back to a question if there's time", () => {
+    let f = run(createFastRound("A", questions), { type: "fastPickPlayer", name: "Ann" }, { type: "fastStartClock", now: 0 });
+    f = run(f, { type: "fastPass" }); // skip question 1 for now
+    expect(publicFastRound(f).prompt).toBe("Question 2");
+    f = run(f, ...answers(0, 1, 2, 3)); // questions 2 to 5
+    expect(publicFastRound(f)).toMatchObject({ prompt: "Question 1", current: 0, answered: 4 });
+    expect(applyFastAction(f, { type: "fastPass" }).ok).toBe(false); // the last one can't be passed
+    f = run(f, ...answers(0)); // back to question 1
+    expect(f.stage).toBe("reveal");
+    expect(f.answers[0]).toEqual([0, 0, 1, 2, 3]);
+  });
+
+  it("a passed question counts as no answer if time runs out", () => {
+    let f = run(createFastRound("A", questions), { type: "fastPickPlayer", name: "Ann" }, { type: "fastStartClock", now: 0 });
+    f = run(f, { type: "fastPass" }, ...answers(0, 0), { type: "fastTimeUp" });
+    expect(f.answers[0]).toEqual([null, 0, 0, null, null]);
+  });
+
   it("runs player 1: pick, clock, five answers, then a reveal one by one", () => {
     let f = run(createFastRound("A", questions), { type: "fastPickPlayer", name: "Ann" }, { type: "fastStartClock", now: 1000 });
     expect(f.clockEndsAt).toBe(21_000); // 20 seconds for player 1

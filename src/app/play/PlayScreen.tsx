@@ -163,13 +163,20 @@ export function PlayScreen() {
         {game.phase === "faceoff" && me?.team && iFaceOff && (
           <>
             <p className="your-turn">You&apos;re facing off!</p>
-            <button
-              className={`buzzer ${iBuzzed ? "won" : ""}`}
-              disabled={game.buzz !== null}
-              onClick={buzz}
-            >
-              {iBuzzed ? "You're first!" : game.buzz ? "Too late!" : "BUZZ"}
-            </button>
+            {/* After a pair both miss, teammates answer in turn: no buzzing. */}
+            {game.faceoff.turn && !game.buzz ? (
+              <p className="your-turn">
+                {game.faceoff.turn === me.team ? "Your turn: say your answer out loud!" : "Wait for your turn…"}
+              </p>
+            ) : (
+              <button
+                className={`buzzer ${iBuzzed ? "won" : ""}`}
+                disabled={game.buzz !== null || game.faceoff.winner !== null}
+                onClick={buzz}
+              >
+                {iBuzzed ? "You're first!" : game.buzz ? "Too late!" : "BUZZ"}
+              </button>
+            )}
             {iBuzzed && <FaceoffClock endsAt={game.faceoff.clockEndsAt} />}
           </>
         )}

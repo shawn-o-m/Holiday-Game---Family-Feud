@@ -155,7 +155,7 @@ export function hostGuide(state: RoomState): HostGuide {
             ? `Fast Round for ${name(f.team)}. Pick the first player below. The second player should leave the room!`
             : `Bring in the second player, and pick them below.`,
         ready: `Read each question out loud. ${player} has ${f.turn === 0 ? 20 : 25} seconds. Read the first question, then start the clock.`,
-        answering: `Tap the answer that matches what ${player} says, or "No match". Say "pass" to skip.`,
+        answering: `Tap the answer that matches what ${player} says. If they pass, tap "Pass" to come back to it later. "No match" if it's not on the list.`,
         reveal: `Reveal ${player}'s answers one at a time on the TV. Read each one out, then its points.`,
         done: f.won ? `They won with ${f.total} points!` : `They got ${f.total} of ${f.target} points.`,
       };

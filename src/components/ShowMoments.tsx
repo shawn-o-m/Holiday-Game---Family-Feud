@@ -128,6 +128,23 @@ export function FaceoffClock({ endsAt }: { endsAt: number | null }) {
   );
 }
 
+/**
+ * The steal: the other family huddles to agree on one answer, with a
+ * 15-second clock on the TV (the host can take their answer any time).
+ */
+export function StealHuddle({ state }: { state: RoomState }) {
+  const seconds = useCountdown(state.game.stealEndsAt);
+  const thieves: TeamId = state.game.controllingTeam === "A" ? "B" : "A";
+  if (seconds === null) return null;
+  return (
+    <div className={`steal-huddle team-${thieves}`} aria-live="polite">
+      <span className="steal-huddle-title">🕵️ {state.teams[thieves].name}, huddle up!</span>
+      <span className={`steal-huddle-clock ${seconds <= 5 ? "urgent" : ""}`}>{seconds === 0 ? "Time!" : seconds}</span>
+      <span className="steal-huddle-hint">One answer steals {state.game.bank * state.game.multiplier} points</span>
+    </div>
+  );
+}
+
 /** Who is answering right now, shown on the TV under the board. */
 export function Spotlight({ state }: { state: RoomState }) {
   const { game, teams } = state;

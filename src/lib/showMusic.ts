@@ -9,6 +9,8 @@ export type MusicChoice = { kind: "theme" } | { kind: "winner" } | { kind: "cloc
 export function musicFor(game: PublicGameState): MusicChoice {
   if (game.phase === "lobby") return { kind: "theme" };
   if (game.phase === "gameOver") return { kind: "winner" };
+  // The steal huddle gets the ticking clock too.
+  if (game.phase === "steal" && game.stealEndsAt) return { kind: "clock", endsAt: game.stealEndsAt };
   if (game.phase === "fastRound" && game.fast?.stage === "answering" && game.fast.clockEndsAt) {
     return { kind: "clock", endsAt: game.fast.clockEndsAt };
   }

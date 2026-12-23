@@ -25,7 +25,7 @@ export function FastRoundBoard({ state, compact = false }: { state: RoomState; c
       )}
       {fast.stage === "answering" && (
         <p className="round-label">
-          Question {Math.min(fast.answered + 1, 5)} of 5
+          Question {(fast.current ?? Math.min(fast.answered, 4)) + 1} of 5
         </p>
       )}
 

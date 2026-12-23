@@ -13,7 +13,7 @@ export function FastRoundHost({ state, view, send }: { state: RoomState; view: H
   if (!view) return <p className="hint">Loading the Fast Round…</p>;
 
   const roster = state.players.filter((p) => p.team === fast.team && p.name !== fast.players[0]);
-  const q = fast.answered;
+  const q = fast.current ?? fast.answered;
   const question = view.questions[q];
   const earlier = fast.turn === 1 ? view.answers[0][q] : undefined;
   const earlierText =
@@ -47,7 +47,9 @@ export function FastRoundHost({ state, view, send }: { state: RoomState; view: H
       {fast.stage === "answering" && question && (
         <>
           <div className="fast-host-top">
-            <span className="round-label">Question {q + 1} of 5</span>
+            <span className="round-label">
+              Question {q + 1} of 5 · {fast.answered} answered
+            </span>
             <span className={`fast-clock small ${secondsLeft !== null && secondsLeft <= 5 ? "urgent" : ""}`}>
               {secondsLeft}
             </span>
@@ -74,8 +76,11 @@ export function FastRoundHost({ state, view, send }: { state: RoomState; view: H
             ))}
           </ol>
           <div className="fast-host-actions">
+            <button className="button button-secondary" onClick={() => send({ type: "fastPass" })} disabled={fast.answered >= 4}>
+              Pass (come back later)
+            </button>
             <button className="button button-secondary" onClick={() => send({ type: "fastAnswer", index: null })}>
-              No match / pass
+              No match
             </button>
             {fast.turn === 1 && (
               <button className="button button-secondary" onClick={() => send({ type: "fastDuplicate" })}>

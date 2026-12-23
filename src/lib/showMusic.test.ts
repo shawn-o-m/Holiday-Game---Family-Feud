@@ -18,4 +18,9 @@ describe("musicFor", () => {
     const over = { ...createGame(), phase: "gameOver" as const, round: 4 };
     expect(musicFor(view(over))).toEqual({ kind: "winner" });
   });
+
+  it("ticks the clock during the steal huddle", () => {
+    const steal = { ...createGame(), phase: "steal" as const, round: 1, controllingTeam: "A" as const, stealEndsAt: 99_000 };
+    expect(musicFor(view(steal))).toEqual({ kind: "clock", endsAt: 99_000 });
+  });
 });

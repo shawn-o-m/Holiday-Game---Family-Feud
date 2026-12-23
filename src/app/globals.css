@@ -1887,3 +1887,91 @@ html:has(.board) {
   border-color: var(--green);
   color: var(--green);
 }
+
+/* ---------- family podiums beside the board ---------- */
+
+.board-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(6rem, 13rem) 1fr minmax(6rem, 13rem);
+  gap: 1rem;
+  align-items: stretch;
+}
+
+.podium {
+  list-style: none;
+  margin: 0;
+  padding: 0.75rem 0.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 1rem;
+  border: 3px solid var(--team-color);
+  background: color-mix(in srgb, var(--team-color) 12%, rgba(4, 14, 30, 0.75));
+}
+
+.podium-player {
+  padding: 0.45rem 0.5rem;
+  border-radius: 0.6rem;
+  text-align: center;
+  font-weight: 800;
+  font-size: clamp(0.9rem, min(1.6vw, 2.6vh), 1.6rem);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  transition: background 0.3s, color 0.3s, transform 0.3s;
+}
+
+.podium-player.up {
+  color: var(--text);
+  background: color-mix(in srgb, var(--team-color) 35%, transparent);
+}
+
+.podium-player.answering {
+  color: var(--bg);
+  background: var(--team-color);
+  transform: scale(1.08);
+  box-shadow: 0 0 24px color-mix(in srgb, var(--team-color) 70%, transparent);
+}
+
+.podium-player.away {
+  opacity: 0.45;
+}
+
+/* ---------- steal huddle ---------- */
+
+.steal-huddle {
+  display: flex;
+  align-items: center;
+  gap: 1rem 1.5rem;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 0.4rem 1.5rem;
+  border-radius: 999px;
+  border: 3px solid var(--team-color);
+  background: color-mix(in srgb, var(--team-color) 20%, rgba(11, 31, 58, 0.9));
+  animation: pop-in 0.4s ease-out;
+}
+
+.steal-huddle-title {
+  font-size: clamp(1.2rem, min(2.5vw, 4vh), 2.25rem);
+  font-weight: 900;
+  color: var(--team-color);
+}
+
+.steal-huddle-clock {
+  min-width: 2ch;
+  font-size: clamp(1.6rem, min(3.5vw, 5.5vh), 3rem);
+  font-weight: 900;
+  text-align: center;
+}
+
+.steal-huddle-clock.urgent {
+  color: var(--red);
+  animation: pulse 1s ease-in-out infinite;
+}
+
+.steal-huddle-hint {
+  color: var(--muted);
+  font-size: clamp(0.9rem, 1.6vw, 1.3rem);
+}

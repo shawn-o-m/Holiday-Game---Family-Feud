@@ -45,7 +45,15 @@ export interface PublicGameState {
   controllingTeam: TeamId | null;
   buzz: { playerId: string; name: string; team: TeamId } | null;
   /** Face-off progress: whose turn it is and who won (null until decided). */
-  faceoff: { turn: TeamId | null; winner: TeamId | null; clockEndsAt: number | null };
+  faceoff: {
+    turn: TeamId | null;
+    winner: TeamId | null;
+    clockEndsAt: number | null;
+    /** How many pairs have both missed: then teammates answer in turn, without buzzers. */
+    misses: number;
+  };
+  /** During a steal: when the stealing team's huddle time runs out (server time, ms). */
+  stealEndsAt: number | null;
   /** Seconds to answer after buzzing in (0 = no clock). */
   faceoffSeconds: number;
   /** Who steps up for each team in this round's face-off (players take turns). */
@@ -74,6 +82,8 @@ export interface RoomState {
   teams: Record<TeamId, { name: string }>;
   players: PublicPlayer[];
   hostConnected: boolean;
+  /** Does the TV's announcer voice read questions and call "Survey says!"? */
+  voice: boolean;
   /** TV boards watching this room, and how many have their sound on. */
   tv: { boards: number; soundOn: number };
   game: PublicGameState;
@@ -87,7 +97,9 @@ export type HostAction =
   | { type: "undo" }
   // The host buzzes in for a team (someone shouted, or their phone isn't working).
   | { type: "hostBuzz"; team: TeamId }
-  | { type: "renameTeam"; team: TeamId; name: string };
+  | { type: "renameTeam"; team: TeamId; name: string }
+  // Turn the TV's announcer voice on or off.
+  | { type: "setVoice"; on: boolean };
 
 /** Replies use this shape: either it worked, with data, or here's why not. */
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string };

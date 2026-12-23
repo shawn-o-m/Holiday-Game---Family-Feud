@@ -11,6 +11,7 @@ import { Confetti, FamilyIntro, RoundCard, WinnerScreen } from "@/components/Sho
 import { SoundButton, useSoundBlocked, useSoundEnabled } from "@/components/SoundButton";
 import { FullscreenButton, useWakeLock } from "@/components/TvTools";
 import Link from "next/link";
+import { useAnnouncer } from "@/components/useAnnouncer";
 import { useBoardSounds } from "@/components/useBoardSounds";
 import { useRevealBeat } from "@/components/useRevealBeat";
 import { TeamColumns } from "@/components/TeamColumns";
@@ -32,6 +33,7 @@ export function BoardScreen({ code }: { code: string }) {
   const [firstSeq, setFirstSeq] = useState<number | null>(null);
   if (firstSeq === null && state) setFirstSeq(state.game.lastEvent.seq);
   useBoardSounds(state, soundOn, beat);
+  useAnnouncer(state, soundWorking, beat);
   // The site address, for the QR code. Empty during server rendering; that's
   // fine because the QR only shows once the room state arrives in the browser.
   const [origin] = useState(() => (typeof window === "undefined" ? "" : window.location.origin));
