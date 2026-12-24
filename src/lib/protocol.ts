@@ -5,6 +5,7 @@
 import type { FamilyMode } from "./familyQuestions";
 import type { PublicFastRound } from "./fastRound";
 import type { GameAction, GameEventType, Phase } from "./game";
+import type { LookId } from "./looks";
 import type { Question } from "./questions";
 
 export type TeamId = "A" | "B";
@@ -33,11 +34,12 @@ export interface PublicPlayer {
   photo: number | null;
 }
 
-/** A player's selfie: a small square JPEG, as a data URL. */
+/** A player's selfie: a small square JPEG, as a data URL, and the look they put on it. */
 export interface PlayerPhoto {
   playerId: string;
   version: number;
   data: string;
+  look: LookId;
 }
 
 /**
@@ -158,7 +160,7 @@ export interface ClientToServerEvents {
   /** A player picks (or switches) team. */
   "player:pickTeam": (args: { team: TeamId }, reply: (result: Result<null>) => void) => void;
   /** A player adds, retakes or (with null) removes their optional selfie. */
-  "player:setPhoto": (args: { photo: string | null }, reply: (result: Result<null>) => void) => void;
+  "player:setPhoto": (args: { photo: string | null; look?: LookId }, reply: (result: Result<null>) => void) => void;
 }
 
 export interface ServerToClientEvents {

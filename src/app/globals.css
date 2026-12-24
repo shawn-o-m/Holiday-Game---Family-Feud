@@ -2089,11 +2089,30 @@ html:has(.board) {
 /* ---------- player selfies ---------- */
 
 .player-photo {
+  position: relative;
+  isolation: isolate; /* so a cape behind the photo stays in front of the page */
   flex: none;
+  display: inline-block;
   aspect-ratio: 1;
+}
+
+.player-face {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
   border-radius: 50%;
   object-fit: cover;
   border: 0.08em solid var(--team-color, var(--gold));
+}
+
+/* A look's drawing reaches 30% past the photo on every side. */
+.look-art {
+  position: absolute;
+  inset: -30%;
+  width: 160%;
+  height: 160%;
+  pointer-events: none;
 }
 
 .player-photo.small {
@@ -2104,6 +2123,9 @@ html:has(.board) {
 
 .player-photo.big {
   display: block;
+}
+
+.player-photo.big .player-face {
   border-width: 6px;
 }
 
@@ -2119,6 +2141,9 @@ html:has(.board) {
 
 .podium-player.answering .player-photo {
   width: 2.8em;
+}
+
+.podium-player.answering .player-face {
   border-color: var(--bg);
 }
 
@@ -2139,7 +2164,7 @@ html:has(.board) {
   font-size: clamp(0.8rem, min(1.2vw, 2.1vh), 1.3rem);
 }
 
-.podium.crowded .podium-player > span {
+.podium.crowded .podium-player > span:not(.player-photo) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2151,6 +2176,26 @@ html:has(.board) {
 
 .podium.crowded .answering .player-photo {
   width: 1.9em;
+}
+
+/* Small photos leave room around them for the look, so it doesn't cover names. */
+.player-photo.small:has(.look-art) {
+  width: 1.5em;
+  margin: 0.45em 0.8em 0.45em 0.45em;
+}
+
+.podium-player:has(.look-art) {
+  padding-block: 0;
+}
+
+.podium-player.answering .player-photo.small:has(.look-art) {
+  width: 2em;
+  margin: 0.6em 0.8em 0.6em 0.6em;
+}
+
+.podium.crowded .player-photo.small:has(.look-art) {
+  width: 1.15em;
+  margin: 0.35em 0.6em 0.35em 0.35em;
 }
 
 /* The big close-up when someone's turn starts. It covers the middle of the
@@ -2177,7 +2222,20 @@ html:has(.board) {
 
 .turn-photo .player-photo {
   width: min(36vh, 60vw);
+}
+
+.turn-photo .player-face {
   box-shadow: 0 0 60px color-mix(in srgb, var(--team-color) 80%, transparent);
+}
+
+/* Hats and capes stick out, so the photo itself is a bit smaller. */
+.turn-photo:has(.look-art) .player-photo {
+  width: min(28vh, 50vw);
+  margin-top: 5vh;
+}
+
+.turn-photo:has(.look-art) .turn-photo-name {
+  margin-top: 0;
 }
 
 .turn-photo-name {
@@ -2189,6 +2247,13 @@ html:has(.board) {
   color: var(--bg);
   font-size: clamp(1.5rem, 5vh, 3.5rem);
   font-weight: 900;
+}
+
+.turn-photo-title {
+  display: block;
+  font-size: 0.55em;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
 }
 
 @keyframes turn-photo {
@@ -2228,6 +2293,15 @@ html:has(.board) {
   margin: 0 auto 1vh;
 }
 
+.faceoff-photos:has(.look-art) {
+  gap: 10vw;
+}
+
+.faceoff-photos:has(.look-art) .player-photo {
+  width: min(22vh, 24vw);
+  margin: 6vh auto 5vh;
+}
+
 .round-card:has(.faceoff-photos) {
   animation-duration: 3.2s;
 }
@@ -2254,6 +2328,71 @@ html:has(.board) {
 
 .selfie-card .player-photo.big {
   width: 9rem;
+}
+
+.selfie-card .player-photo.big:has(.look-art) {
+  margin: 2.5rem 0;
+}
+
+.selfie-card .dressing-room.big {
+  width: 11rem;
+  margin: 3.2rem 0;
+  cursor: grab;
+  touch-action: none; /* dragging moves the photo, not the page */
+}
+
+/* Stays in reach at the bottom of the screen while scrolling through the looks. */
+.selfie-send {
+  position: sticky;
+  bottom: 0.75rem;
+  z-index: 2;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+
+.zoom {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  color: var(--muted);
+}
+
+.zoom input {
+  flex: 1;
+  height: 2rem;
+  accent-color: var(--gold);
+}
+
+.look-picker {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.4rem;
+}
+
+.look-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 1rem 0.15rem 0.4rem;
+  border: 2px solid transparent;
+  border-radius: 0.8rem;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.look-choice.selected {
+  border-color: var(--gold);
+  background: rgba(245, 197, 66, 0.15);
+}
+
+.look-choice .player-photo {
+  width: 2.7rem;
 }
 
 .selfie-title {
@@ -2304,4 +2443,10 @@ html:has(.board) {
   100% {
     opacity: 0;
   }
+}
+
+/* Big families in the TV lobby: two columns, so everyone fits on the screen. */
+.teams-large .team ul:has(li:nth-child(6)) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
 }

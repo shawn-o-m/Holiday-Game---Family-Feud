@@ -1,30 +1,44 @@
 "use client";
 
-// On the phone, after picking a team: an optional selfie for the TV.
-import { useState, type ChangeEvent } from "react";
+// On the phone, after picking a team: an optional selfie for the TV, and a
+// "dressing room" to put a hat, mask or costume on it.
+import { useEffect, useRef, useState, type ChangeEvent, type PointerEvent } from "react";
+import { LOOK_IDS, LOOKS, type LookId } from "@/lib/looks";
 import type { PublicPlayer } from "@/lib/protocol";
-import { makeSelfie } from "@/lib/takeSelfie";
-import { PlayerPhoto } from "./PlayerPhotos";
+import { CENTERED, dragCrop, MAX_ZOOM, type Crop } from "@/lib/selfie";
+import { drawSelfie, openPhoto, saveSelfie } from "@/lib/takeSelfie";
+import { Dressed } from "./LookArt";
+import { PlayerPhoto, usePlayerPhoto } from "./PlayerPhotos";
+
+/** A selfie that's still being dressed up. Only on this phone until it's sent. */
+export interface SelfieDraft {
+  photo: HTMLCanvasElement;
+  crop: Crop;
+  look: LookId;
+}
 
 interface Props {
   player: PublicPlayer;
   /** Sends the selfie (null removes it). Resolves to an error message, or null if it worked. */
-  onSend: (photo: string | null) => Promise<string | null>;
+  onSend: (photo: string | null, look?: LookId) => Promise<string | null>;
+  draft: SelfieDraft | null;
+  setDraft: (draft: SelfieDraft | null) => void;
   /** During the game: just a small link, out of the way of the board. */
   compact?: boolean;
 }
 
-export function SelfieCard({ player, onSend, compact = false }: Props) {
+export function SelfieCard({ player, onSend, draft, setDraft, compact = false }: Props) {
   const [skipped, setSkipped] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const hasPhoto = player.photo !== null;
+  const saved = usePlayerPhoto(player);
 
-  const send = async (makePhoto: () => Promise<string | null>) => {
+  /** Runs one step at a time, and shows what went wrong if it fails. */
+  const run = async (step: () => Promise<string | null | void>) => {
     setBusy(true);
     setError(null);
     try {
-      setError(await onSend(await makePhoto()));
+      setError((await step()) ?? null);
     } catch {
       setError("That photo didn't work. Try taking it again.");
     }
@@ -34,25 +48,60 @@ export function SelfieCard({ player, onSend, compact = false }: Props) {
   const onFile = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = ""; // so picking the same photo again still counts as a change
-    if (file) send(() => makeSelfie(file));
+    const look = draft?.look ?? saved?.look ?? "none";
+    if (file) run(async () => setDraft({ photo: await openPhoto(file), crop: CENTERED, look }));
   };
+
+  const changeLook = () =>
+    run(async () => {
+      if (saved) setDraft({ photo: await openPhoto(saved.data), crop: CENTERED, look: saved.look });
+    });
+
+  const send = (ready: SelfieDraft) =>
+    run(async () => {
+      const problem = await onSend(saveSelfie(ready.photo, ready.crop), ready.look);
+      if (!problem) setDraft(null);
+      return problem;
+    });
 
   // This opens the phone's own camera app, which works on every phone without
   // asking for permission, and already has a retake button.
   const camera = (label: string, className: string) => (
     <label className={`${className} selfie-button ${busy ? "busy" : ""}`}>
-      {busy ? "Sending…" : label}
+      {busy ? "One moment…" : label}
       <input type="file" accept="image/*" capture="user" onChange={onFile} disabled={busy} />
     </label>
   );
+  const problem = error && <p className="error" role="alert">{error}</p>;
+
+  if (draft) {
+    return (
+      <section className="selfie-card" aria-label="Dress up your selfie">
+        <DressingRoom draft={draft} onChange={setDraft} />
+        <button className="button selfie-send" onClick={() => send(draft)} disabled={busy}>
+          {busy ? "Sending…" : "Put me on the TV"}
+        </button>
+        <div className="selfie-actions">
+          {!busy && camera("Retake", "link-button")}
+          <button className="link-button" onClick={() => setDraft(null)} disabled={busy}>
+            Cancel
+          </button>
+        </div>
+        {problem}
+      </section>
+    );
+  }
 
   return (
     <section className={`selfie-card ${compact || skipped ? "compact" : ""}`} aria-label="Your selfie">
       <PlayerPhoto player={player} size={compact ? "small" : "big"} />
-      {hasPhoto ? (
+      {player.photo !== null ? (
         <div className="selfie-actions">
+          <button className="link-button" onClick={changeLook} disabled={busy || !saved}>
+            Change look
+          </button>
           {camera("Retake", "link-button")}
-          <button className="link-button" onClick={() => send(async () => null)} disabled={busy}>
+          <button className="link-button" onClick={() => run(() => onSend(null))} disabled={busy}>
             Remove
           </button>
         </div>
@@ -61,7 +110,10 @@ export function SelfieCard({ player, onSend, compact = false }: Props) {
       ) : (
         <>
           <p className="selfie-title">Want your face on the TV?</p>
-          <p className="hint">It pops up when it&apos;s your turn. We delete it when the game ends.</p>
+          <p className="hint">
+            Take a selfie, then pick a hat or costume. It pops up when it&apos;s your turn, and we delete it when the
+            game ends.
+          </p>
           <div className="selfie-actions">
             {camera("📸 Take a selfie", "button small")}
             <button className="link-button" onClick={() => setSkipped(true)} disabled={busy}>
@@ -70,7 +122,94 @@ export function SelfieCard({ player, onSend, compact = false }: Props) {
           </div>
         </>
       )}
-      {error && <p className="error" role="alert">{error}</p>}
+      {problem}
     </section>
+  );
+}
+
+/** Pick a look, then drag and zoom the photo until the face fits it. */
+function DressingRoom({ draft, onChange }: { draft: SelfieDraft; onChange: (draft: SelfieDraft) => void }) {
+  const { photo, crop, look } = draft;
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const lastTouch = useRef<{ id: number; x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    if (canvas.current) drawSelfie(canvas.current, photo, crop);
+  }, [photo, crop]);
+
+  const onDown = (e: PointerEvent<HTMLElement>) => {
+    if (lastTouch.current) return; // ignore a second finger
+    e.currentTarget.setPointerCapture(e.pointerId);
+    lastTouch.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  };
+  const onMove = (e: PointerEvent<HTMLElement>) => {
+    const last = lastTouch.current;
+    if (last?.id !== e.pointerId) return;
+    const width = e.currentTarget.clientWidth;
+    const [dx, dy] = [(e.clientX - last.x) / width, (e.clientY - last.y) / width];
+    lastTouch.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    onChange({ ...draft, crop: dragCrop(photo.width, photo.height, crop, dx, dy) });
+  };
+  const onUp = (e: PointerEvent<HTMLElement>) => {
+    if (lastTouch.current?.id === e.pointerId) lastTouch.current = null;
+  };
+
+  return (
+    <>
+      <p className="selfie-title">{LOOKS[look].title ?? "Pick your look"}</p>
+      <span
+        className="player-photo big dressing-room"
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
+      >
+        <Dressed look={look}>
+          <canvas ref={canvas} className="player-face" role="img" aria-label="Your selfie" />
+        </Dressed>
+      </span>
+      <p className="hint">Drag your face and zoom until it fits.</p>
+      <label className="zoom">
+        Zoom
+        <input
+          type="range"
+          min={1}
+          max={MAX_ZOOM}
+          step={0.02}
+          value={crop.zoom}
+          onChange={(e) => onChange({ ...draft, crop: { ...crop, zoom: Number(e.target.value) } })}
+        />
+      </label>
+      <div className="look-picker" role="group" aria-label="Looks">
+        {LOOK_IDS.map((id) => (
+          <button
+            key={id}
+            className={`look-choice ${id === look ? "selected" : ""}`}
+            aria-pressed={id === look}
+            onClick={() => onChange({ ...draft, look: id })}
+          >
+            <span className="player-photo">
+              <Dressed look={id}>
+                <SampleFace />
+              </Dressed>
+            </span>
+            {LOOKS[id].label}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** A plain smiley, so the picker shows how each look sits on a face. */
+function SampleFace() {
+  return (
+    <svg className="player-face" viewBox="0 0 100 100" aria-hidden="true">
+      <rect width="100" height="100" fill="#3a5a8c" />
+      <ellipse cx="50" cy="52" rx="28" ry="33" fill="#ffd9a8" />
+      <circle cx="38" cy="47" r="4" fill="#222" />
+      <circle cx="62" cy="47" r="4" fill="#222" />
+      <path d="M38 66 C44 74 56 74 62 66" fill="none" stroke="#222" strokeWidth="3.5" strokeLinecap="round" />
+    </svg>
   );
 }

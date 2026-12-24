@@ -12,7 +12,8 @@ Run through it once with the real TV, the host's device and two phones.
       the board goes full screen.
 - [ ] **Host screen** says "📺 TV is on, with sound 🔊".
 - [ ] **Phones.** Two phones scan the QR code, type names and pick different teams.
-- [ ] **Selfies (optional).** On one phone, tap "Take a selfie": the photo shows
+- [ ] **Selfies (optional).** On one phone, tap "Take a selfie", pick a fun look
+      and line up your face, then "Put me on the TV". The photo shows
       next to that name on the TV. On the other, tap "No thanks".
 - [ ] **Start the game.** The host's recorded welcome plays on the TV (about 40
       seconds, or tap "Skip to round 1"). The host

@@ -1,0 +1,364 @@
+// The drawings for each selfie look (see src/lib/looks.ts), as plain SVG.
+//
+// The photo is the square from 0 to 100, with the eyes near y = 47, the top of
+// the head near y = 20 and the chin near y = 82. Drawings can go past the
+// photo's edge, so hats, horns and capes stick out. "back" is drawn behind the
+// photo and "front" on top of it.
+import type { ReactNode } from "react";
+import type { LookId } from "@/lib/looks";
+
+const EYE_HOLES = "M29 47a9 6 0 1 0 18 0a9 6 0 1 0 -18 0Z M53 47a9 6 0 1 0 18 0a9 6 0 1 0 -18 0Z";
+const BOLT = "M6 -14 L-8 3 L-1 3 L-6 15 L9 -4 L2 -4 Z";
+const STAR = "M0 -12 L3.5 -4 L12 -3.5 L5.5 2 L7.5 10.5 L0 6 L-7.5 10.5 L-5.5 2 L-12 -3.5 L-3.5 -4 Z";
+
+/** A spiky comic-book burst behind the photo. */
+function Burst({ color }: { color: string }) {
+  const points = Array.from({ length: 32 }, (_, i) => {
+    const radius = i % 2 ? 58 : 76;
+    const angle = (i * Math.PI) / 16;
+    // Rounded so the server and the browser write exactly the same numbers.
+    return `${(50 + radius * Math.cos(angle)).toFixed(1)},${(50 + radius * Math.sin(angle)).toFixed(1)}`;
+  });
+  return <polygon points={points.join(" ")} fill={color} />;
+}
+
+/** Draws the left half again, mirrored, for things that match on both sides. */
+function BothSides({ children }: { children: ReactNode }) {
+  return (
+    <>
+      {children}
+      <g transform="translate(100 0) scale(-1 1)">{children}</g>
+    </>
+  );
+}
+
+const ART: Record<Exclude<LookId, "none">, { back?: ReactNode; front: ReactNode }> = {
+  hero: {
+    back: (
+      <>
+        <Burst color="#ffd23f" />
+        <path d="M6 52 C-22 78 -28 108 -20 128 L0 116 L18 128 L36 117 L50 128 L64 117 L82 128 L100 116 L120 128 C128 108 122 78 94 52Z" fill="#d7263d" />
+      </>
+    ),
+    front: (
+      <>
+        <path
+          fillRule="evenodd"
+          d={`M16 38 C30 28 42 34 50 38 C58 34 70 28 84 38 C88 54 74 64 62 60 C56 58 53 54 50 54 C47 54 44 58 38 60 C26 64 12 54 16 38Z ${EYE_HOLES}`}
+          fill="#d7263d"
+          stroke="#7c0f1f"
+          strokeWidth="1.5"
+        />
+        <circle cx="50" cy="104" r="17" fill="#ffd23f" stroke="#d7263d" strokeWidth="4" />
+        <path d="M42 98h12v9a5 5 0 0 1 -5 5h-2a5 5 0 0 1 -5 -5Z M54 100h3a4 4 0 0 1 0 8h-3" fill="#7a3b12" stroke="#7a3b12" strokeWidth="1.5" />
+      </>
+    ),
+  },
+  giant: {
+    back: (
+      <>
+        <Burst color="#b6f05a" />
+        <path d="M-14 126 C-20 96 -4 74 20 72 L80 72 C104 74 120 96 114 126Z" fill="#2f8f3a" stroke="#17551f" strokeWidth="2" />
+      </>
+    ),
+    front: (
+      <>
+        <path d="M14 34 L4 18 L16 16 L8 -2 L24 2 L24 -18 L38 -6 L50 -28 L62 -6 L76 -18 L76 2 L92 -2 L84 16 L96 18 L86 34 C66 20 34 20 14 34Z" fill="#1d6b2c" stroke="#0d3d17" strokeWidth="1.5" strokeLinejoin="round" />
+        <circle cx="28" cy="8" r="4" fill="#e5484d" />
+        <circle cx="72" cy="8" r="4" fill="#ffd23f" />
+        <circle cx="50" cy="-4" r="4" fill="#3e9bff" />
+        <BothSides>
+          <path d="M24 30 L47 38 L46 45 L24 38Z" fill="#17551f" />
+          <path d="M-20 122 C-28 108 -20 92 -6 92 C10 90 18 100 16 112 C14 126 -12 132 -20 122Z" fill="#3fae4b" stroke="#17551f" strokeWidth="2" />
+          <path d="M-12 96 L-10 108 M-3 93 L-2 106 M7 95 L6 107" stroke="#17551f" strokeWidth="2" strokeLinecap="round" />
+        </BothSides>
+      </>
+    ),
+  },
+  bug: {
+    back: (
+      <BothSides>
+        <path d="M44 60 C10 20 -26 24 -26 52 C-26 84 10 92 44 74Z" fill="#7ff0df" fillOpacity="0.85" stroke="#0b7d72" strokeWidth="2" />
+      </BothSides>
+    ),
+    front: (
+      <>
+        <BothSides>
+          <path d="M38 10 C36 -8 26 -20 12 -22" fill="none" stroke="#c2410c" strokeWidth="4" strokeLinecap="round" />
+          <circle cx="11" cy="-22" r="5.5" fill="#ffb020" />
+        </BothSides>
+        <path d="M50 2 C80 2 94 24 92 50 C90 58 84 62 76 62 L50 56 L24 62 C16 62 10 58 8 50 C6 24 20 2 50 2Z" fill="#f97316" stroke="#8a2f06" strokeWidth="1.5" />
+        <path d="M50 2 L50 56" stroke="#8a2f06" strokeWidth="2" />
+        <circle cx="30" cy="16" r="4" fill="#8a2f06" />
+        <circle cx="70" cy="16" r="4" fill="#8a2f06" />
+        <BothSides>
+          <path d="M46 50 C34 58 18 58 14 46 C14 32 28 28 38 34 C44 38 47 44 46 50Z" fill="#0f3d3a" stroke="#ffe0a3" strokeWidth="3" />
+          <path d="M21 42 C24 37 29 36 33 38" fill="none" stroke="#7ff0df" strokeWidth="3" strokeLinecap="round" />
+        </BothSides>
+      </>
+    ),
+  },
+  wolf: {
+    back: <Burst color="#a9d8ff" />,
+    front: (
+      <>
+        <BothSides>
+          <path d="M12 34 L6 -22 L40 6Z" fill="#8fa3b8" stroke="#46566a" strokeWidth="1.5" strokeLinejoin="round" />
+          <path d="M16 20 L13 -6 L30 8Z" fill="#e9c4cf" />
+          <path d="M50 -2 C24 -2 8 14 8 40 L0 52 L10 56 L4 70 L16 70 L14 84 L26 78 C20 64 20 50 24 40 C32 32 42 32 50 38Z" fill="#8fa3b8" stroke="#46566a" strokeWidth="1.5" strokeLinejoin="round" />
+          <path d="M50 14 L44 24 L50 34Z" fill="#dfe8f2" />
+        </BothSides>
+        <BothSides>
+          <path d="M-14 124 L-22 78 L-6 116Z M-2 122 L-4 72 L8 116Z M10 122 L16 80 L20 118Z" fill="#e6f7ff" stroke="#3b8fc4" strokeWidth="2" strokeLinejoin="round" />
+          <path d="M-18 128 C-18 112 22 110 24 126Z" fill="#46566a" />
+        </BothSides>
+      </>
+    ),
+  },
+  storm: {
+    back: (
+      <>
+        <Burst color="#5ad1ff" />
+        <path d="M6 52 C-20 78 -26 108 -16 126 L116 126 C126 108 120 78 94 52Z" fill="#1c2f7a" />
+      </>
+    ),
+    front: (
+      <>
+        <path
+          fillRule="evenodd"
+          d={`M8 28 L30 34 C40 34 46 36 50 42 C54 36 60 34 70 34 L92 28 C90 40 88 54 74 60 C62 63 55 58 50 53 C45 58 38 63 26 60 C12 54 10 40 8 28Z ${EYE_HOLES}`}
+          fill="#2447c9"
+          stroke="#101f5e"
+          strokeWidth="1.5"
+        />
+        <path d={BOLT} transform="translate(2 8) rotate(-25) scale(1.5)" fill="#ffe45c" stroke="#b98a00" />
+        <path d={BOLT} transform="translate(98 8) scale(-1 1) rotate(-25) scale(1.5)" fill="#ffe45c" stroke="#b98a00" />
+        <circle cx="50" cy="104" r="17" fill="#2447c9" stroke="#ffe45c" strokeWidth="4" />
+        <path d={BOLT} transform="translate(50 104) scale(0.85)" fill="#ffe45c" />
+      </>
+    ),
+  },
+  blizzard: {
+    back: (
+      <>
+        <Burst color="#d8f1ff" />
+        <path d="M50 -18 C100 -20 116 24 108 62 C106 84 126 96 116 124 C96 130 86 112 80 96 L20 96 C14 112 4 130 -16 124 C-26 96 -6 84 -8 62 C-16 24 0 -20 50 -18Z" fill="#f4f8ff" stroke="#9db7dd" strokeWidth="2" />
+      </>
+    ),
+    front: (
+      <>
+        <BothSides>
+          <path d="M50 -16 C10 -20 -8 18 0 58 C2 80 -4 96 4 112 C18 100 14 76 18 58 C20 36 36 26 50 14Z" fill="#f4f8ff" stroke="#9db7dd" strokeWidth="1.5" />
+          <path d="M38 -4 C14 6 8 30 9 56" fill="none" stroke="#c3d6f0" strokeWidth="3" strokeLinecap="round" />
+        </BothSides>
+        <path d="M22 24 L28 6 L36 18 L42 0 L50 -20 L58 0 L64 18 L72 6 L78 24 C60 16 40 16 22 24Z" fill="#7fd4ff" stroke="#2a86bd" strokeWidth="1.5" strokeLinejoin="round" />
+        <circle cx="50" cy="6" r="5" fill="#fff" stroke="#2a86bd" strokeWidth="1.5" />
+        <BothSides>
+          <path d="M24 60 l4 3 l-4 3 l-4 -3Z M30 66 l3 2.5 l-3 2.5 l-3 -2.5Z" fill="#7fd4ff" />
+        </BothSides>
+      </>
+    ),
+  },
+  warrior: {
+    back: (
+      <>
+        <circle cx="50" cy="52" r="74" fill="#8f1024" stroke="#ffd23f" strokeWidth="5" />
+        <circle cx="50" cy="52" r="61" fill="none" stroke="#ffd23f" strokeWidth="3" />
+      </>
+    ),
+    front: (
+      <>
+        <BothSides>
+          <path d="M50 -8 C18 -8 6 12 8 40 L18 42 C20 28 34 22 50 26Z" fill="#7a3b12" stroke="#4a2108" strokeWidth="1.5" />
+          {[48, 64, 80, 96].map((y) => (
+            <ellipse key={y} cx={10 - (y - 48) / 12} cy={y} rx="9" ry="10" fill="#7a3b12" stroke="#4a2108" strokeWidth="1.5" />
+          ))}
+          <rect x="-2" y="104" width="16" height="7" rx="2" fill="#ffd23f" stroke="#a87a00" />
+          <path d="M12 26 C-2 18 -14 4 -16 -12 C-6 -8 0 -4 6 2 C6 -6 8 -10 12 -14 C18 0 20 12 20 24Z" fill="#fff" stroke="#a9b4c6" strokeWidth="1.5" />
+        </BothSides>
+        <path d="M14 30 C30 18 70 18 86 30 L82 38 C68 30 60 34 50 46 C40 34 32 30 18 38Z" fill="#ffd23f" stroke="#a87a00" strokeWidth="1.5" strokeLinejoin="round" />
+        <path d="M50 24 L56 31 L50 39 L44 31Z" fill="#1fa3a3" stroke="#0d5c5c" />
+      </>
+    ),
+  },
+  star: {
+    back: (
+      <>
+        <Burst color="#ffb3e6" />
+        <path d="M50 -24 C104 -26 124 20 112 54 C124 70 122 96 108 112 C100 100 92 90 88 78 L12 78 C8 90 0 100 -8 112 C-22 96 -24 70 -12 54 C-24 20 -4 -26 50 -24Z" fill="#7b2cbf" stroke="#4a148c" strokeWidth="2" />
+      </>
+    ),
+    front: (
+      <>
+        <path d="M10 46 C2 6 26 -18 54 -16 C86 -16 100 10 90 46 C86 32 78 22 64 18 C44 30 22 28 10 46Z" fill="#9d4edd" stroke="#4a148c" strokeWidth="1.5" />
+        <path d="M58 -8 C74 -6 86 6 88 22" fill="none" stroke="#ff8ad8" strokeWidth="4" strokeLinecap="round" />
+        <path
+          fillRule="evenodd"
+          d={`M8 34 L26 37 C38 34 45 38 50 43 C55 38 62 34 74 37 L92 34 C90 48 82 60 68 60 C58 61 54 55 50 53 C46 55 42 61 32 60 C18 60 10 48 8 34Z ${EYE_HOLES}`}
+          fill="#ff4fb4"
+          stroke="#9c1766"
+          strokeWidth="1.5"
+        />
+        <path d={STAR} transform="translate(22 8) scale(0.9)" fill="#ffe45c" stroke="#b98a00" />
+        <circle cx="50" cy="104" r="17" fill="#ff4fb4" stroke="#ffe45c" strokeWidth="4" />
+        <path d={STAR} transform="translate(50 104)" fill="#ffe45c" />
+      </>
+    ),
+  },
+  villain: {
+    back: (
+      <>
+        <circle cx="50" cy="50" r="72" fill="#1a0b33" />
+        {[[-12, 20], [112, 30], [-8, 78], [108, 84], [20, -14], [82, -12]].map(([x, y]) => (
+          <path key={`${x},${y}`} d={STAR} transform={`translate(${x} ${y}) scale(0.35)`} fill="#d9b8ff" />
+        ))}
+        <BothSides>
+          <path d="M50 126 L-14 126 L-24 36 C-8 58 14 72 50 76Z" fill="#6b1fb3" stroke="#b56bff" strokeWidth="2" />
+        </BothSides>
+      </>
+    ),
+    front: (
+      <>
+        <BothSides>
+          <path d="M22 24 C2 20 -14 2 -8 -26 C2 -8 18 0 36 10Z" fill="#e8e0d0" stroke="#7d705a" strokeWidth="1.5" />
+          <path d="M50 4 C26 4 12 20 12 46 L12 66 L22 74 L25 42 C32 36 42 36 50 46Z" fill="#4a4e63" stroke="#23253a" strokeWidth="1.5" />
+        </BothSides>
+        <path d="M50 12 L58 24 L50 38 L42 24Z" fill="#c04bff" stroke="#f0d5ff" strokeWidth="1.5" />
+      </>
+    ),
+  },
+  desert: {
+    back: (
+      <>
+        <circle cx="50" cy="50" r="74" fill="#e8843c" />
+        <circle cx="-4" cy="4" r="12" fill="#ffe3b0" />
+        <circle cx="108" cy="-2" r="7" fill="#ffd08a" />
+        <path d="M-22 70 C0 52 20 60 40 70 C70 50 100 52 122 70 C116 100 90 124 50 124 C10 124 -16 100 -22 70Z" fill="#b9562a" />
+      </>
+    ),
+    front: (
+      <>
+        <path
+          fillRule="evenodd"
+          d="M50 -14 C98 -14 108 30 104 74 C110 92 106 110 100 118 L0 118 C-6 110 -10 92 -4 74 C-8 30 2 -14 50 -14Z M50 20 C28 20 20 36 21 54 C22 74 36 86 50 86 C64 86 78 74 79 54 C80 36 72 20 50 20Z"
+          fill="#a67c4e"
+          stroke="#5e4122"
+          strokeWidth="1.5"
+        />
+        <path d="M12 20 C8 44 8 70 16 92 M88 20 C92 44 92 70 84 92 M20 100 C40 110 60 110 80 100" fill="none" stroke="#7d5931" strokeWidth="3" strokeLinecap="round" />
+        <path d="M14 22 C36 12 64 12 86 22" fill="none" stroke="#3b2a1a" strokeWidth="7" />
+        <BothSides>
+          <circle cx="36" cy="18" r="11" fill="#37d6e0" stroke="#3b2a1a" strokeWidth="4" />
+          <path d="M30 16a7 7 0 0 1 6 -5" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" />
+        </BothSides>
+      </>
+    ),
+  },
+  racer: {
+    back: (
+      <BothSides>
+        <rect x="-4" y="-26" width="4" height="120" fill="#c9ced8" />
+        <rect x="-28" y="-26" width="24" height="24" fill="#fff" stroke="#111" />
+        {[[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]].map(([col, row]) => (
+          <rect key={`${col},${row}`} x={-28 + col * 8} y={-26 + row * 8} width="8" height="8" fill="#111" />
+        ))}
+      </BothSides>
+    ),
+    front: (
+      <>
+        <path
+          fillRule="evenodd"
+          d="M50 -8 C90 -8 100 26 96 62 C94 82 84 92 72 94 L28 94 C16 92 6 82 4 62 C0 26 10 -8 50 -8Z M20 38 C36 30 64 30 80 38 L80 62 C78 76 66 80 50 80 C34 80 22 76 20 62Z"
+          fill="#12b76a"
+          stroke="#075e36"
+          strokeWidth="1.5"
+        />
+        <path d="M43 -8 C47 -9 53 -9 57 -8 L57 32 C52 31.5 48 31.5 43 32Z" fill="#fff" />
+        <path d="M8 34 C30 20 70 20 92 34 L89 41 C68 29 32 29 11 41Z" fill="#ffcf33" stroke="#a87a00" />
+        <circle cx="50" cy="8" r="10" fill="#fff" stroke="#075e36" strokeWidth="2" />
+        <text x="50" y="13" textAnchor="middle" fontSize="14" fontWeight="900" fill="#075e36">1</text>
+      </>
+    ),
+  },
+  santa: {
+    front: (
+      <>
+        <path d="M20 24 C22 -4 46 -26 72 -20 C96 -14 106 8 108 26 C100 14 90 8 80 10 L81 24Z" fill="#d7263d" stroke="#8f1024" strokeWidth="1.5" />
+        <circle cx="108" cy="30" r="10" fill="#fff" stroke="#d5dbe6" />
+        <rect x="13" y="16" width="74" height="16" rx="8" fill="#fff" stroke="#d5dbe6" />
+      </>
+    ),
+  },
+  reindeer: {
+    front: (
+      <>
+        <BothSides>
+          <path d="M34 20 C30 4 18 -2 12 -24 M26 1 C16 2 6 -2 0 -10 M18 -10 C22 -14 24 -20 24 -26" fill="none" stroke="#8a5a2b" strokeWidth="7" strokeLinecap="round" />
+          <path d="M24 24 C10 14 -2 18 -6 26 C2 36 14 36 26 30Z" fill="#a8713c" stroke="#6d431c" strokeWidth="1.5" />
+        </BothSides>
+        <path d="M18 27 C36 14 64 14 82 27" fill="none" stroke="#d7263d" strokeWidth="6" strokeLinecap="round" />
+        <circle cx="50" cy="60" r="10" fill="#ff2d3f" stroke="#a30f1e" strokeWidth="1.5" />
+        <circle cx="46.5" cy="56.5" r="3" fill="#fff" opacity="0.85" />
+      </>
+    ),
+  },
+  elf: {
+    front: (
+      <>
+        <BothSides>
+          <path d="M24 44 C12 38 0 30 -10 22 C-8 44 6 62 24 62Z" fill="#f3bf9a" stroke="#b67c55" strokeWidth="1.5" />
+        </BothSides>
+        <path d="M18 26 C26 2 44 -22 84 -28 C72 -14 76 8 82 26Z" fill="#1f9d55" stroke="#0d5c2f" strokeWidth="1.5" />
+        <path d="M14 30 L22 14 L32 26 L41 12 L50 25 L59 12 L68 26 L78 14 L86 30 C64 24 36 24 14 30Z" fill="#d7263d" stroke="#8f1024" strokeWidth="1.5" strokeLinejoin="round" />
+        <circle cx="85" cy="-22" r="8" fill="#ffd23f" stroke="#a87a00" strokeWidth="1.5" />
+        <path d="M81 -20h8" stroke="#a87a00" strokeWidth="2" />
+      </>
+    ),
+  },
+  crown: {
+    back: <Burst color="#f5c542" />,
+    front: (
+      <>
+        <path d="M18 24 L12 -14 L31 4 L50 -22 L69 4 L88 -14 L82 24Z" fill="#ffd23f" stroke="#a87a00" strokeWidth="2" strokeLinejoin="round" />
+        <path d="M18 14 C38 20 62 20 82 14 L82 28 C62 34 38 34 18 28Z" fill="#f0b400" stroke="#a87a00" strokeWidth="1.5" />
+        <circle cx="50" cy="24" r="5.5" fill="#e5484d" />
+        <circle cx="30" cy="22" r="4" fill="#3e9bff" />
+        <circle cx="70" cy="22" r="4" fill="#3e9bff" />
+        <circle cx="12" cy="-16" r="5" fill="#e5484d" />
+        <circle cx="50" cy="-23" r="5" fill="#e5484d" />
+        <circle cx="88" cy="-16" r="5" fill="#e5484d" />
+      </>
+    ),
+  },
+  disguise: {
+    front: (
+      <>
+        <BothSides>
+          <path d="M24 33 C30 24 42 26 47 32 L45 37 C38 32 32 33 25 38Z" fill="#2b1a10" />
+          <circle cx="37" cy="47" r="13" fill="#fff" fillOpacity="0.15" stroke="#111" strokeWidth="4.5" />
+          <path d="M24 45 L6 41" stroke="#111" strokeWidth="4" />
+          <path d="M50 70 C42 64 30 66 22 78 C32 82 44 80 50 75Z" fill="#2b1a10" />
+        </BothSides>
+        <path d="M47 46 C46 54 40 60 41 66 C43 72 57 72 59 66 C60 60 54 54 53 46Z" fill="#f0a884" stroke="#a8623f" strokeWidth="1.5" />
+      </>
+    ),
+  },
+};
+
+/** Puts a look's drawings behind and in front of a photo. */
+export function Dressed({ look, children }: { look: LookId; children: ReactNode }) {
+  if (look === "none") return children;
+  const { back, front } = ART[look];
+  const layer = (drawing: ReactNode) => (
+    <svg className="look-art" viewBox="-30 -30 160 160" aria-hidden="true">
+      {drawing}
+    </svg>
+  );
+  return (
+    <>
+      {back && layer(back)}
+      {children}
+      {layer(front)}
+    </>
+  );
+}

@@ -12,6 +12,7 @@ import {
   type GameAction,
   type GameState,
 } from "./game";
+import { parseLook } from "./looks";
 import { isSelfieData } from "./selfie";
 import type {
   HostAction,
@@ -203,8 +204,8 @@ export class RoomStore {
     return ok(null);
   }
 
-  /** Saves a player's selfie, or removes it with null. */
-  setPhoto(code: string, playerId: string, data: unknown): Result<null> {
+  /** Saves a player's selfie and its look, or removes it with null. */
+  setPhoto(code: string, playerId: string, data: unknown, look?: unknown): Result<null> {
     const room = this.rooms.get(code);
     const player = room?.players.find((p) => p.id === playerId);
     if (!room || !player) return fail("You're not in this room.");
@@ -218,7 +219,7 @@ export class RoomStore {
       return fail("This game is over. You can add a selfie for the next one.");
     }
     if (!isSelfieData(data)) return fail("That photo didn't work. Try taking it again.");
-    room.photos.set(playerId, { playerId, version: ++room.photoCount, data });
+    room.photos.set(playerId, { playerId, version: ++room.photoCount, data, look: parseLook(look) });
     this.touch(room);
     return ok(null);
   }

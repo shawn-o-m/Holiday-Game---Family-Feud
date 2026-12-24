@@ -342,7 +342,15 @@ describe("player selfies", () => {
     expect(photoOf(ann)).toBe(1);
     expect(photoOf(bob)).toBeNull();
     expect(JSON.stringify(store.getState(code))).not.toContain("base64");
-    expect(store.getPhotos(code)).toEqual([{ playerId: ann, version: 1, data: SELFIE }]);
+    expect(store.getPhotos(code)).toEqual([{ playerId: ann, version: 1, data: SELFIE, look: "none" }]);
+  });
+
+  it("can wear a look, and unknown looks are ignored", () => {
+    const { store, code, ann } = startedRoom();
+    store.setPhoto(code, ann, SELFIE, "desert");
+    expect(store.getPhoto(code, ann)!.look).toBe("desert");
+    store.setPhoto(code, ann, SELFIE, "<script>");
+    expect(store.getPhoto(code, ann)!.look).toBe("none");
   });
 
   it("can be retaken or removed", () => {
