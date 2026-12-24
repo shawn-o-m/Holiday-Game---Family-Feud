@@ -188,11 +188,81 @@ describe("RoomStore gameplay helpers", () => {
     expect(store.getState(code)!.game.faceoffPlayers).toEqual({ A: "Ann", B: "Ben" });
     store.hostAction(code, { type: "reveal", index: 0 });
     store.hostAction(code, { type: "giveControl", team: "A" });
-    expect(store.getState(code)!.game.upNext).toBe("Ann");
-    store.hostAction(code, { type: "strike" });
-    expect(store.getState(code)!.game.upNext).toBe("Cat");
+    expect(store.getState(code)!.game.upNext).toBe("Cat"); // Ann already answered in the face-off
     store.hostAction(code, { type: "strike" });
     expect(store.getState(code)!.game.upNext).toBe("Ann"); // back to the start
+    store.hostAction(code, { type: "undo" });
+    expect(store.getState(code)!.game.upNext).toBe("Cat");
+  });
+
+  // Three a side. Team A: Ann, Cat, Eve. Team B: Ben, Dan, Fay.
+  const bigRoom = () => {
+    const { store } = makeStore();
+    const { code } = store.createRoom();
+    ["Ann", "Ben", "Cat", "Dan", "Eve", "Fay"].forEach((name, i) => {
+      store.pickTeam(code, mustJoin(store, code, name).playerId, i % 2 === 0 ? "A" : "B");
+    });
+    store.hostAction(code, { type: "startGame" });
+    const game = () => store.getState(code)!.game;
+    const act = (action: Parameters<typeof store.hostAction>[1]) =>
+      expect(store.hostAction(code, action)).toEqual({ ok: true, data: null });
+    return { store, code, game, act };
+  };
+
+  it("moves past the face-off player when their team plays", () => {
+    const { game, act } = bigRoom();
+    act({ type: "hostBuzz", team: "A" });
+    act({ type: "reveal", index: 0 }); // Ann gets the top answer
+    act({ type: "playOrPass", choice: "play" });
+    expect(game().upNext).toBe("Cat");
+  });
+
+  it("moves past the other team's face-off player on a pass", () => {
+    const { game, act } = bigRoom();
+    act({ type: "hostBuzz", team: "A" });
+    act({ type: "reveal", index: 0 });
+    act({ type: "playOrPass", choice: "pass" });
+    expect(game().upNext).toBe("Dan");
+  });
+
+  it("carries on from the last pair when the first pair both miss", () => {
+    const { game, act } = bigRoom();
+    act({ type: "hostBuzz", team: "A" });
+    act({ type: "strike" }); // Ann
+    act({ type: "strike" }); // Ben
+    expect(game().faceoffPlayers).toEqual({ A: "Cat", B: "Dan" });
+    act({ type: "reveal", index: 0 }); // Cat
+    act({ type: "playOrPass", choice: "play" });
+    expect(game().upNext).toBe("Eve");
+  });
+
+  it("starts each round after that round's face-off player, whatever happened before", () => {
+    const { game, act } = bigRoom();
+    act({ type: "giveControl", team: "A" });
+    act({ type: "strike" });
+    act({ type: "strike" });
+    act({ type: "strike" });
+    act({ type: "strike" }); // the steal fails
+    act({ type: "nextRound" });
+    expect(game().faceoffPlayers).toEqual({ A: "Cat", B: "Dan" });
+    act({ type: "giveControl", team: "A" });
+    expect(game().upNext).toBe("Eve");
+  });
+
+  it("keeps the turn when someone joins mid-round, and adds them next round", () => {
+    const { store, code, game, act } = bigRoom();
+    act({ type: "giveControl", team: "A" });
+    act({ type: "strike" });
+    act({ type: "strike" });
+    expect(game().upNext).toBe("Ann");
+    store.pickTeam(code, mustJoin(store, code, "Gus").playerId, "A");
+    expect(game().upNext).toBe("Ann");
+    act({ type: "strike" });
+    act({ type: "strike" });
+    act({ type: "nextRound" });
+    act({ type: "giveControl", team: "A" }); // Cat faced off
+    act({ type: "strike" }); // Eve
+    expect(game().upNext).toBe("Gus");
   });
 
   it("only lets this round's face-off players buzz", () => {

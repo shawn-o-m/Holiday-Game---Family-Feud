@@ -109,7 +109,11 @@ export function PlayScreen() {
   const myTurn = Boolean(
     g &&
       me?.team &&
-      ((g.phase === "faceoff" && !g.buzz && g.faceoffPlayers[me.team] === me.name) ||
+      ((g.phase === "faceoff" &&
+        !g.faceoff.winner &&
+        g.faceoffPlayers[me.team] === me.name &&
+        // Time to buzz, or to answer (but not a second nudge for whoever just buzzed).
+        (g.faceoff.turn ? g.faceoff.turn === me.team && g.buzz?.playerId !== me.id : !g.buzz)) ||
         (g.phase === "play" && g.controllingTeam === me.team && g.upNext === me.name) ||
         (g.phase === "fastRound" && g.fast?.stage === "ready" && g.fast.players[g.fast.turn] === me.name)),
   );
@@ -165,12 +169,15 @@ export function PlayScreen() {
         {game.prompt && <h2 className="prompt small">{game.prompt}</h2>}
 
         {/* The buzzer comes first, right under the question, so it's easy to find. */}
-        {game.phase === "faceoff" && me?.team && iFaceOff && (
+        {game.phase === "faceoff" && !game.faceoff.winner && me?.team && iFaceOff && (
           <div className="buzzer-zone">
-            {/* After a pair both miss, teammates answer in turn: no buzzing. */}
-            {game.faceoff.turn && !game.buzz ? (
+            {/* Once the buzz is used up, players answer in turn: the other side after the
+                first answer, or the next teammates after a pair both miss. */}
+            {game.faceoff.turn && game.faceoff.turn !== game.buzz?.team ? (
               <p className="your-turn">
-                {game.faceoff.turn === me.team ? "Your turn: say your answer out loud!" : "Wait for your turn…"}
+                {game.faceoff.turn === me.team
+                  ? "Your turn: say your answer out loud!"
+                  : `${game.faceoffPlayers[game.faceoff.turn] ?? "The other team"} is answering…`}
               </p>
             ) : (
               <>

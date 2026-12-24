@@ -322,6 +322,11 @@ export class RoomStore {
     room.history.push(room.game);
     if (room.history.length > UNDO_LIMIT) room.history.shift();
     room.game = result.data;
+    if (room.game.round !== room.history.at(-1)?.round) {
+      // A new round: everyone on a team now is in the lineup until it ends.
+      const ids = (team: TeamId) => room.players.filter((p) => p.team === team).map((p) => p.id);
+      room.game.lineups = { A: ids("A"), B: ids("B") };
+    }
     this.touch(room);
     return ok(null);
   }
@@ -365,9 +370,13 @@ export function publicGame(game: GameState, players: PublicPlayer[]): PublicGame
   const buzzer = game.buzz && players.find((p) => p.id === game.buzz!.playerId);
   // Players take turns in the order they joined.
   const pick = (team: TeamId, count: number): string | null => {
-    const roster = players.filter((p) => p.team === team);
+    const lineup = players.filter((p) => game.lineups[team].includes(p.id));
+    // A team that was empty when the round started uses whoever has joined since.
+    const roster = lineup.length ? lineup : players.filter((p) => p.team === team);
     return roster.length ? roster[count % roster.length].name : null;
   };
+  // Each round the next teammate faces off. After a pair both miss, the ones after them step up.
+  const faceoffSpot = game.round - 1 + game.faceoff.misses;
   const inRound = game.phase !== "lobby" && game.phase !== "gameOver" && game.phase !== "fastRound";
   return {
     phase: game.phase,
@@ -396,13 +405,13 @@ export function publicGame(game: GameState, players: PublicPlayer[]): PublicGame
     stealEndsAt: game.phase === "steal" ? game.stealEndsAt : null,
     faceoffSeconds: game.faceoffSeconds,
     faceoffPlayers: {
-      // After a pair both miss, the next teammates step up.
-      A: inRound ? pick("A", game.round - 1 + game.faceoff.misses) : null,
-      B: inRound ? pick("B", game.round - 1 + game.faceoff.misses) : null,
+      A: inRound ? pick("A", faceoffSpot) : null,
+      B: inRound ? pick("B", faceoffSpot) : null,
     },
+    // The face-off player has already answered, so play starts with the teammate after them.
     upNext:
       game.phase === "play" && game.controllingTeam
-        ? pick(game.controllingTeam, game.turns[game.controllingTeam])
+        ? pick(game.controllingTeam, faceoffSpot + 1 + game.turns[game.controllingTeam])
         : null,
     roundResult: game.roundResult && { ...game.roundResult },
     winningScore: game.winningScore,

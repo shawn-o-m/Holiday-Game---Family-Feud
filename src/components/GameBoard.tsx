@@ -161,8 +161,7 @@ export function Podium({ state, team }: { state: RoomState; team: TeamId }) {
   const lit = (name: string): "answering" | "up" | null => {
     if (stealing) return "up"; // the whole family huddles
     if (game.phase === "faceoff" && !game.faceoff.winner && game.faceoffPlayers[team] === name) {
-      const answering = game.faceoff.turn === team || game.buzz?.team === team;
-      return answering ? "answering" : "up";
+      return game.faceoff.turn === team ? "answering" : "up";
     }
     if (game.phase === "play" && game.controllingTeam === team && game.upNext === name) return "answering";
     return null;
