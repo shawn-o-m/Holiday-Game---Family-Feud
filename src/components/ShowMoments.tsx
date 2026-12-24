@@ -5,6 +5,7 @@
 // game's event number, so each plays once and then gets out of the way.
 import { useEffect, useState } from "react";
 import type { RoomState, TeamId } from "@/lib/protocol";
+import { FaceoffPhotos, PlayerPhoto } from "./PlayerPhotos";
 import { useCountdown } from "./useCountdown";
 
 const CONFETTI_COLORS = ["#f5c542", "#e5484d", "#3e9bff", "#3ecf8e", "#ffffff"];
@@ -40,6 +41,7 @@ export function RoundCard({ state }: { state: RoomState }) {
       <div key={state.game.lastEvent.seq} className="round-card sudden-death" aria-live="polite">
         <p className="round-card-round">Sudden death!</p>
         <p className="round-card-bonus">One face-off decides the game</p>
+        <FaceoffPhotos state={state} />
       </div>
     );
   }
@@ -49,6 +51,7 @@ export function RoundCard({ state }: { state: RoomState }) {
       <p className="round-card-round">Round {round}</p>
       {bonus && <p className="round-card-bonus">{bonus}</p>}
       <p className="round-card-count">{answerCount(slots.length)}</p>
+      <FaceoffPhotos state={state} />
     </div>
   );
 }
@@ -72,15 +75,16 @@ export function FamilyIntro({ state }: { state: RoomState }) {
   }, []);
   if (step === 2) return <RoundCard state={state} />;
   const team: TeamId = step === 0 ? "A" : "B";
-  const roster = state.players.filter((p) => p.team === team).map((p) => p.name);
+  const roster = state.players.filter((p) => p.team === team);
   return (
     <div key={team} className={`family-intro team-${team}`} aria-live="polite">
       <p className="eyebrow">Meet the families</p>
       <p className="family-intro-name">{state.teams[team].name}</p>
       <ul className="family-intro-players">
-        {roster.map((name, i) => (
-          <li key={name} style={{ animationDelay: `${0.5 + i * 0.25}s` }}>
-            {name}
+        {roster.map((p, i) => (
+          <li key={p.id} style={{ animationDelay: `${0.5 + i * 0.25}s` }}>
+            <PlayerPhoto player={p} />
+            {p.name}
           </li>
         ))}
       </ul>

@@ -112,11 +112,11 @@ export function BoardScreen({ code }: { code: string }) {
           <SoundButton />
         </div>
         {game.phase === "fastRound" ? (
-          <FastRoundBoard state={state} />
+          <FastRoundBoard state={state} showTurn={fresh} />
         ) : game.phase === "gameOver" ? (
           <WinnerScreen state={state} />
         ) : (
-          <GameBoard state={state} beat={beat} />
+          <GameBoard state={state} beat={beat} showTurn={fresh} />
         )}
         {event === "start" &&
           game.phase === "faceoff" &&

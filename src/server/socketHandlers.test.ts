@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Server } from "socket.io";
 import { io as connect, type Socket } from "socket.io-client";
-import type { ClientToServerEvents, RoomState, ServerToClientEvents } from "../lib/protocol";
+import type { ClientToServerEvents, PlayerPhoto, RoomState, ServerToClientEvents } from "../lib/protocol";
 import { registerSocketHandlers, type GameServer } from "./socketHandlers";
 
 type Client = Socket<ServerToClientEvents, ClientToServerEvents>;
@@ -49,6 +49,44 @@ function nextState(client: Client, check: (s: RoomState) => boolean): Promise<Ro
 }
 
 describe("room events", () => {
+  it("sends a selfie to the TV and the player's own phone, but not to other phones", async () => {
+    const SELFIE = "data:image/jpeg;base64,/9j/4AAQSkZJRg==";
+    const host = newClient();
+    const created = await host.emitWithAck("host:create");
+    if (!created.ok) throw new Error(created.error);
+    const { code } = created.data;
+    const [board, ann, bob] = [newClient(), newClient(), newClient()];
+    await board.emitWithAck("board:watch", { code });
+    const joined = await ann.emitWithAck("player:join", { code, name: "Ann" });
+    await bob.emitWithAck("player:join", { code, name: "Bob" });
+    if (!joined.ok) throw new Error(joined.error);
+
+    const photoFor = (client: Client) => new Promise<PlayerPhoto>((resolve) => client.once("room:photo", resolve));
+    let bobSawIt = false;
+    bob.on("room:photo", () => (bobSawIt = true));
+    const [onTv, onPhone, bobState] = [photoFor(board), photoFor(ann), nextState(bob, (s) => s.players[0].photo === 1)];
+    expect(await ann.emitWithAck("player:setPhoto", { photo: SELFIE })).toEqual({ ok: true, data: null });
+    const expected = { playerId: joined.data.playerId, version: 1, data: SELFIE };
+    expect(await onTv).toEqual(expected);
+    expect(await onPhone).toEqual(expected);
+    await bobState;
+    expect(bobSawIt).toBe(false);
+
+    // A TV that opens (or reloads) later gets it too.
+    const lateBoard = newClient();
+    const onLateTv = photoFor(lateBoard);
+    await lateBoard.emitWithAck("board:watch", { code });
+    expect(await onLateTv).toEqual(expected);
+
+    // The host starting a new room deletes the old room's selfies.
+    const gone = nextState(board, (s) => s.players[0].photo === null);
+    await host.emitWithAck("host:create");
+    await gone;
+
+    // Only players can send one.
+    expect((await board.emitWithAck("player:setPhoto", { photo: SELFIE })).ok).toBe(false);
+  });
+
   it("host creates a room, a phone joins and picks a team, and the board sees it all", async () => {
     const host = newClient();
     const created = await host.emitWithAck("host:create");

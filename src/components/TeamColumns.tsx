@@ -1,3 +1,4 @@
+import { PlayerPhoto } from "./PlayerPhotos";
 import type { RoomState, TeamId } from "@/lib/protocol";
 import { TEAM_IDS } from "@/lib/protocol";
 
@@ -25,6 +26,7 @@ export function TeamColumns({ state, myPlayerId, size = "normal" }: Props) {
                   key={p.id}
                   className={`${p.connected ? "" : "offline"} ${p.id === myPlayerId ? "me" : ""}`}
                 >
+                  <PlayerPhoto player={p} />
                   {p.name}
                   {p.id === myPlayerId && " (you)"}
                   {!p.connected && " 💤"}

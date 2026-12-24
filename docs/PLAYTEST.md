@@ -12,6 +12,8 @@ Run through it once with the real TV, the host's device and two phones.
       the board goes full screen.
 - [ ] **Host screen** says "📺 TV is on, with sound 🔊".
 - [ ] **Phones.** Two phones scan the QR code, type names and pick different teams.
+- [ ] **Selfies (optional).** On one phone, tap "Take a selfie": the photo shows
+      next to that name on the TV. On the other, tap "No thanks".
 - [ ] **Start the game.** The host's recorded welcome plays on the TV (about 40
       seconds, or tap "Skip to round 1"). Then the TV introduces both families, then the Round 1 card.
 - [ ] **Face-off.** The face-off player buzzes on their phone. The TV makes the
@@ -48,6 +50,7 @@ Run through it once with the real TV, the host's device and two phones.
 | "A new version of the game is available" | Someone merged a change. Reload the page. If the game was lost, start a new room. |
 | The TV is silent | Check the host screen's TV status. Tap the TV screen, and check the TV's own volume. |
 | A wrong answer was revealed, or the wrong team got points | Host: Undo, or More → adjust the score. |
+| Someone wants their selfie gone | On their phone: "Remove" under their photo. All selfies are deleted when the game ends. |
 | A phone can't buzz | Only that round's face-off players can buzz. The TV shows who is up. |
 | Someone shouts instead of buzzing, or their phone died | Host: tap "<name> buzzed first" on the face-off panel, then their answer. |
 | Someone arrives after the game started | They join with the room code and pick a team on their phone. |

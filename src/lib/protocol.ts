@@ -25,6 +25,19 @@ export interface PublicPlayer {
   name: string;
   team: TeamId | null;
   connected: boolean;
+  /**
+   * Which selfie to show for them (goes up with each retake), or null for none.
+   * The picture itself is sent once, in "room:photo", because it's far too big
+   * to resend with every change to the room.
+   */
+  photo: number | null;
+}
+
+/** A player's selfie: a small square JPEG, as a data URL. */
+export interface PlayerPhoto {
+  playerId: string;
+  version: number;
+  data: string;
 }
 
 /**
@@ -140,6 +153,8 @@ export interface ClientToServerEvents {
   "player:cheer": (args: { kind: CheerKind }) => void;
   /** A player picks (or switches) team. */
   "player:pickTeam": (args: { team: TeamId }, reply: (result: Result<null>) => void) => void;
+  /** A player adds, retakes or (with null) removes their optional selfie. */
+  "player:setPhoto": (args: { photo: string | null }, reply: (result: Result<null>) => void) => void;
 }
 
 export interface ServerToClientEvents {
@@ -152,6 +167,8 @@ export interface ServerToClientEvents {
   "host:fast": (fast: HostFastView | null) => void;
   /** The host asked the TV to play a test sound. */
   "room:soundCheck": () => void;
+  /** A player's selfie. Only sent to the TV boards and to that player's own phone. */
+  "room:photo": (photo: PlayerPhoto) => void;
   /** Someone cheered. Not part of the room state: it's a moment, not something to remember. */
   "room:cheer": (cheer: Cheer) => void;
   /** The room no longer exists (for example, it expired). */

@@ -7,6 +7,7 @@ import { FastRoundBoard } from "@/components/FastRoundBoard";
 import { FaceoffClock } from "@/components/ShowMoments";
 import { PhoneBoard, Scoreboard } from "@/components/GameBoard";
 import { useRevealBeat } from "@/components/useRevealBeat";
+import { SelfieCard } from "@/components/SelfieCard";
 import { TeamColumns } from "@/components/TeamColumns";
 import { enableSound, playBuzzIn } from "@/lib/sound";
 import { CheerBar } from "@/components/Cheers";
@@ -101,6 +102,26 @@ export function PlayScreen() {
   const pickTeam = async (team: TeamId) => {
     const result = await getSocket().emitWithAck("player:pickTeam", { team });
     if (!result.ok) setError(result.error);
+  };
+
+  // Sends (or, with null, removes) this player's selfie. Returns what went wrong, if anything.
+  const sendPhoto = async (photo: string | null): Promise<string | null> => {
+    const saved = loadSaved();
+    if (!saved) return "Join a room first.";
+    // Phones often drop the connection while the camera app is open. Joining
+    // again first (as the same player) makes sure the server knows who this is.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const socket = getSocket().timeout(8000);
+        const joined = await socket.emitWithAck("player:join", saved);
+        if (!joined.ok) return joined.error;
+        const result = await socket.emitWithAck("player:setPhoto", { photo });
+        return result.ok ? null : result.error;
+      } catch {
+        // Timed out or lost the connection: try once more.
+      }
+    }
+    return "Couldn't send your photo. Check your connection and try again.";
   };
 
   // Buzz the phone when it becomes this player's turn (face-off, answering, or the Fast Round).
@@ -216,6 +237,7 @@ export function PlayScreen() {
             {error && <p className="error">{error}</p>}
           </>
         )}
+        {me?.team && game.phase !== "gameOver" && <SelfieCard player={me} onSend={sendPhoto} compact />}
         {!(game.phase === "faceoff" && iFaceOff && me?.team) && <CheerBar />}
       </main>
     );
@@ -240,6 +262,7 @@ export function PlayScreen() {
           ))}
         </div>
         {error && <p className="error">{error}</p>}
+        {me?.team && <SelfieCard player={me} onSend={sendPhoto} />}
         <TeamColumns state={state} myPlayerId={playerId} />
       </main>
     );

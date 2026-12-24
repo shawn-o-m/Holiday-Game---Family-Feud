@@ -94,12 +94,14 @@ export function parseHostAction(input: unknown): HostAction | null {
 
 export const ROOM_IDLE_LIMIT_MS = 2 * 60 * 60 * 1000; // 2 hours
 const WELCOME_CHECK_MS = 250;
-const CLEANUP_EVERY_MS = 10 * 60 * 1000; // 10 minutes
+const CLEANUP_EVERY_MS = 60 * 1000; // 1 minute
 
 export function registerSocketHandlers(io: GameServer, store: RoomStore = new RoomStore()) {
   // Host sockets also join a private "<code>:host" room, so only they
   // receive the full answers.
   const hostRoom = (code: string) => `${code}:host`;
+  // TV boards join "<code>:board", so selfies go to the TV and not to every phone.
+  const boardRoom = (code: string) => `${code}:board`;
 
   const broadcast = (code: string) => {
     const state = store.getState(code);
@@ -118,16 +120,21 @@ export function registerSocketHandlers(io: GameServer, store: RoomStore = new Ro
       }
       socket.leave(socket.data.code);
       socket.leave(hostRoom(socket.data.code));
+      socket.leave(boardRoom(socket.data.code));
     }
     socket.data = data;
     socket.join(code);
     if (data.role === "host") socket.join(hostRoom(code));
+    if (data.role === "board") socket.join(boardRoom(code));
   };
 
   io.on("connection", (socket: GameSocket) => {
     socket.emit("server:version", serverVersion());
 
     socket.on("host:create", (reply) => {
+      // Leaving a room for a new one ends the old game, so its selfies go too.
+      const old = socket.data.role === "host" ? socket.data.code : undefined;
+      if (old && store.clearPhotos(old)) broadcast(old);
       const { code, hostToken } = store.createRoom();
       enterRoom(socket, code, { code, role: "host" });
       reply({ ok: true, data: { code, hostToken } });
@@ -149,6 +156,7 @@ export function registerSocketHandlers(io: GameServer, store: RoomStore = new Ro
       enterRoom(socket, room.code, { code: room.code, role: "board" });
       store.setBoard(room.code, socket.id, Boolean(args?.soundOn));
       reply({ ok: true, data: null });
+      store.getPhotos(room.code).forEach((photo) => socket.emit("room:photo", photo));
       broadcast(room.code);
     });
 
@@ -166,6 +174,8 @@ export function registerSocketHandlers(io: GameServer, store: RoomStore = new Ro
       const { code, playerId, playerToken } = result.data;
       enterRoom(socket, code, { code, role: "player", playerId });
       reply({ ok: true, data: { playerId, playerToken } });
+      const photo = store.getPhoto(code, playerId);
+      if (photo) socket.emit("room:photo", photo);
       broadcast(code);
     });
 
@@ -179,6 +189,23 @@ export function registerSocketHandlers(io: GameServer, store: RoomStore = new Ro
       const result = store.pickTeam(code, playerId, team);
       reply(result);
       if (result.ok) broadcast(code);
+    });
+
+    socket.on("player:setPhoto", (args, reply) => {
+      const { code, role, playerId } = socket.data;
+      if (role !== "player" || !code || !playerId) {
+        return reply({ ok: false, error: "Join a room first." });
+      }
+      const result = store.setPhoto(code, playerId, args?.photo);
+      reply(result);
+      if (!result.ok) return;
+      // Send the picture before the room state that says to show it.
+      const photo = store.getPhoto(code, playerId);
+      if (photo) {
+        socket.emit("room:photo", photo);
+        io.to(boardRoom(code)).emit("room:photo", photo);
+      }
+      broadcast(code);
     });
 
     socket.on("host:action", (action, reply) => {
@@ -236,6 +263,7 @@ export function registerSocketHandlers(io: GameServer, store: RoomStore = new Ro
   welcomes.unref();
 
   const cleanup = setInterval(() => {
+    store.clearFinishedPhotos().forEach(broadcast);
     for (const code of store.removeIdleRooms(ROOM_IDLE_LIMIT_MS)) {
       io.to(code).emit("room:closed");
       io.in(code).socketsLeave(code);

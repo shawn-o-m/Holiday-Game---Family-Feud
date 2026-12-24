@@ -12,9 +12,11 @@ import {
   type GameAction,
   type GameState,
 } from "./game";
+import { isSelfieData } from "./selfie";
 import type {
   HostAction,
   HostFastView,
+  PlayerPhoto,
   PublicGameState,
   PublicPlayer,
   Result,
@@ -33,8 +35,10 @@ export const UNDO_LIMIT = 100;
 export const WELCOME_MS = 42_900;
 /** A quick second tap on "Start the game" must not skip the welcome. */
 const DOUBLE_TAP_MS = 1500;
+/** After the final scores, how long selfies wait for a Fast Round before they're deleted. */
+export const PHOTO_GRACE_MS = 5 * 60 * 1000;
 
-interface Player extends PublicPlayer {
+interface Player extends Omit<PublicPlayer, "photo"> {
   /** Secret the player's phone keeps, so it can rejoin as the same player. */
   token: string;
 }
@@ -51,6 +55,15 @@ interface Room {
   welcomeStartedAt: number | null;
   teams: Record<TeamId, { name: string }>;
   players: Player[];
+  /**
+   * Players' selfies, by player id. They live only here, in memory: never on
+   * disk, never in the undo history, and they're deleted when the game is over.
+   */
+  photos: Map<string, PlayerPhoto>;
+  /** Counts up with every selfie, so screens can tell a retake from the old one. */
+  photoCount: number;
+  /** When the final scores came up (ms), or null while the game is still going. */
+  gameOverAt: number | null;
   game: GameState;
   /** Earlier game states, newest last, so the host can undo. */
   history: GameState[];
@@ -97,6 +110,9 @@ export class RoomStore {
       welcomeStartedAt: null,
       teams: { A: { name: "Team Tinsel" }, B: { name: "Team Snowflake" } },
       players: [],
+      photos: new Map(),
+      photoCount: 0,
+      gameOverAt: null,
       game: createGame({ questions: this.questions }),
       history: [],
       lastActivity: this.now(),
@@ -184,6 +200,55 @@ export class RoomStore {
     return ok(null);
   }
 
+  /** Saves a player's selfie, or removes it with null. */
+  setPhoto(code: string, playerId: string, data: unknown): Result<null> {
+    const room = this.rooms.get(code);
+    const player = room?.players.find((p) => p.id === playerId);
+    if (!room || !player) return fail("You're not in this room.");
+    if (data === null) {
+      room.photos.delete(playerId);
+      this.touch(room);
+      return ok(null);
+    }
+    // Selfies are deleted when the game ends, so don't accept new ones after that.
+    if (room.game.phase === "gameOver" || room.game.phase === "fastRound") {
+      return fail("This game is over. You can add a selfie for the next one.");
+    }
+    if (!isSelfieData(data)) return fail("That photo didn't work. Try taking it again.");
+    room.photos.set(playerId, { playerId, version: ++room.photoCount, data });
+    this.touch(room);
+    return ok(null);
+  }
+
+  getPhoto(code: string, playerId: string): PlayerPhoto | undefined {
+    return this.rooms.get(code)?.photos.get(playerId);
+  }
+
+  getPhotos(code: string): PlayerPhoto[] {
+    return [...(this.rooms.get(code)?.photos.values() ?? [])];
+  }
+
+  /** Deletes every selfie in the room. Returns true if there were any. */
+  clearPhotos(code: string): boolean {
+    const photos = this.rooms.get(code)?.photos;
+    if (!photos?.size) return false;
+    photos.clear();
+    return true;
+  }
+
+  /** Deletes selfies in rooms where the game ended a while ago. Returns their codes. */
+  clearFinishedPhotos(): string[] {
+    const over = [...this.rooms.values()].filter(
+      (room) => room.gameOverAt !== null && this.now() - room.gameOverAt >= PHOTO_GRACE_MS,
+    );
+    return over.map((room) => room.code).filter((code) => this.clearPhotos(code));
+  }
+
+  /** Notes when the final scores come up (or are undone). */
+  private trackGameOver(room: Room): void {
+    room.gameOverAt = room.game.phase === "gameOver" ? (room.gameOverAt ?? this.now()) : null;
+  }
+
   setPlayerConnected(code: string, playerId: string, connected: boolean): void {
     const room = this.rooms.get(code);
     const player = room?.players.find((p) => p.id === playerId);
@@ -253,6 +318,7 @@ export class RoomStore {
     if (!previous) return fail("There's nothing to undo.");
     previous.lastEvent = { seq: room.game.lastEvent.seq + 1, type: "undo" };
     room.game = previous;
+    this.trackGameOver(room);
     room.welcomeStartedAt = null;
     this.touch(room);
     return ok(null);
@@ -328,6 +394,9 @@ export class RoomStore {
       room.game.lineups = { A: ids("A"), B: ids("B") };
     }
     this.touch(room);
+    this.trackGameOver(room);
+    // The game is over for good: delete the selfies right away.
+    if (action.type === "newGame" || room.game.fast?.stage === "done") room.photos.clear();
     return ok(null);
   }
 
@@ -342,7 +411,13 @@ export class RoomStore {
       voice: room.voice,
       welcomePlayedMs: room.welcomeStartedAt === null ? null : this.now() - room.welcomeStartedAt,
       tv: { boards: room.boards.size, soundOn: [...room.boards.values()].filter(Boolean).length },
-      players: room.players.map(({ id, name, team, connected }) => ({ id, name, team, connected })),
+      players: room.players.map(({ id, name, team, connected }) => ({
+        id,
+        name,
+        team,
+        connected,
+        photo: room.photos.get(id)?.version ?? null,
+      })),
       game: publicGame(room.game, room.players),
     };
   }
@@ -366,7 +441,7 @@ export class RoomStore {
 }
 
 /** The game as everyone may see it: unrevealed answers are hidden. */
-export function publicGame(game: GameState, players: PublicPlayer[]): PublicGameState {
+export function publicGame(game: GameState, players: Omit<PublicPlayer, "photo">[]): PublicGameState {
   const buzzer = game.buzz && players.find((p) => p.id === game.buzz!.playerId);
   // Players take turns in the order they joined.
   const pick = (team: TeamId, count: number): string | null => {
