@@ -578,10 +578,12 @@ export function playMusic(kind: MusicKind, options: { endsAt?: number } = {}) {
   let loops = 0;
   const loop = () => {
     if (music !== me) return;
-    scheduleThemeLoop(gain, nextLoopAt - c.currentTime, transpose, loops === 0);
-    nextLoopAt += THEME_LOOP_SECONDS;
+    // The intro starts halfway through the tune and then plays it once in
+    // full, so it ends on the tune's last note just before the first question.
+    const from = kind === "intro" && loops === 0 ? HALF_TUNE : 0;
+    scheduleThemeLoop(gain, nextLoopAt - c.currentTime, transpose, loops === 0, from);
+    nextLoopAt += THEME_LOOP_SECONDS - from * EIGHTH;
     loops += 1;
-    // The intro plays the tune twice, then lets the game take over.
     if (kind === "intro" && loops >= 2) {
       me.timer = setTimeout(() => music === me && stopMusic(), (nextLoopAt - c.currentTime - 0.2) * 1000);
       return;
@@ -712,11 +714,17 @@ const CHORDS: number[][] = [
 const EIGHTH = 60 / 152 / 2; // 152 beats per minute
 export const THEME_LOOP_SECONDS = MELODY.reduce((sum, [, beats]) => sum + beats, 0) * EIGHTH;
 
-function scheduleThemeLoop(out: GainNode, startIn: number, transpose: number, first: boolean) {
-  const at = (eighths: number) => startIn + eighths * EIGHTH;
+/** Two of the theme's four bars, in eighth notes. */
+const HALF_TUNE = 16;
+/** How long the intro music plays: half the tune, then all of it. */
+export const INTRO_MUSIC_SECONDS = THEME_LOOP_SECONDS + HALF_TUNE * EIGHTH;
+
+/** Queues the theme once. `from` skips that many eighth notes at the start. */
+function scheduleThemeLoop(out: GainNode, startIn: number, transpose: number, first: boolean, from = 0) {
+  const at = (eighths: number) => startIn + (eighths - from) * EIGHTH;
   let offset = 0;
   for (const [midi, beats] of MELODY) {
-    if (midi > 0) {
+    if (midi > 0 && offset >= from) {
       brass(midi + transpose, { start: at(offset), duration: beats * EIGHTH * 0.85, volume: 0.17, output: out });
       brass(midi + transpose - 12, { start: at(offset), duration: beats * EIGHTH * 0.85, volume: 0.08, output: out });
     }
@@ -724,20 +732,21 @@ function scheduleThemeLoop(out: GainNode, startIn: number, transpose: number, fi
   }
   offset = 0;
   for (const [midi, beats] of BASS) {
-    bass(midi + transpose, { start: at(offset), duration: beats * EIGHTH * 0.9, volume: 0.28, output: out });
+    if (offset >= from) bass(midi + transpose, { start: at(offset), duration: beats * EIGHTH * 0.9, volume: 0.28, output: out });
     offset += beats;
   }
   CHORDS.forEach((chord, half) => {
+    if (half * 4 < from) return;
     const notes = chord.map((m) => m + transpose - 12);
     stab(notes, { start: at(half * 4 + 1), duration: EIGHTH * 0.5, volume: 0.09, output: out });
     stab(notes, { start: at(half * 4 + 3), duration: EIGHTH * 0.5, volume: 0.09, output: out });
   });
-  for (let e = 0; e < 32; e++) {
+  for (let e = from; e < 32; e++) {
     if (e % 4 === 0) kick(at(e), 0.45, out);
     if (e % 4 === 2) snare(at(e), 0.16, out);
     hat(at(e), e % 2 ? 0.035 : 0.055, out);
   }
-  if (first) crash(at(0), 0.1, out);
+  if (first) crash(at(from), 0.1, out);
 }
 
 /**

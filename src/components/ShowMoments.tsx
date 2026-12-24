@@ -4,6 +4,7 @@
 // cards, and the winner screen. All are pure CSS animations keyed by the
 // game's event number, so each plays once and then gets out of the way.
 import { useEffect, useState } from "react";
+import { FAMILY_INTRO_MS } from "@/lib/opening";
 import type { RoomState, TeamId } from "@/lib/protocol";
 import { FaceoffPhotos, PlayerPhoto } from "./PlayerPhotos";
 import { useCountdown } from "./useCountdown";
@@ -55,9 +56,6 @@ export function RoundCard({ state }: { state: RoomState }) {
     </div>
   );
 }
-
-/** How long each family is shown in the intro, in milliseconds. */
-const FAMILY_INTRO_MS = 3200;
 
 /**
  * Before round 1: "Meet the families!" Each team and its players get the

@@ -4,12 +4,12 @@
 // the suspense beat, sends the other family into the steal huddle and
 // congratulates the winner. The host can switch it off from their screen.
 import { useEffect, useRef } from "react";
+import { FIRST_QUESTION_MS } from "@/lib/opening";
 import type { RoomState } from "@/lib/protocol";
 import type { Beat } from "@/lib/revealBeat";
 import { speak, stopSpeaking, voiceLines } from "@/lib/voice";
 
-/** How long the TV's intro and round cards cover the board, so the question is read after them. */
-const INTRO_MS = 9800;
+/** How long the TV's round card covers the board, so the question is read after it. */
 const ROUND_CARD_MS = 2400;
 
 export function useAnnouncer(state: RoomState | null, soundOn: boolean, beat: Beat | null) {
@@ -39,7 +39,7 @@ export function useAnnouncer(state: RoomState | null, soundOn: boolean, beat: Be
     };
 
     if ((event.type === "start" || event.type === "skip") && game.phase === "faceoff" && game.prompt) {
-      const wait = event.type === "skip" ? 400 : game.round === 1 ? INTRO_MS : ROUND_CARD_MS;
+      const wait = event.type === "skip" ? 400 : game.round === 1 ? FIRST_QUESTION_MS : ROUND_CARD_MS;
       // Read it from the latest state, in case the question changed while we waited.
       later(wait, () => {
         const g = latest.current?.game;
