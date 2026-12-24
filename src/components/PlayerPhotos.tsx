@@ -5,7 +5,9 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { PlayerPhoto as Photo, PublicPlayer, RoomState } from "@/lib/protocol";
 import { getSocket } from "@/lib/socket";
+import { LOOKS } from "@/lib/looks";
 import { turnPhoto } from "@/lib/turnPhoto";
+import { Dressed } from "./LookArt";
 
 type Photos = Record<string, Photo>;
 const PhotoContext = createContext<Photos>({});
@@ -41,23 +43,39 @@ export function PhotoProvider({ children }: { children: ReactNode }) {
   return <PhotoContext.Provider value={photos}>{children}</PhotoContext.Provider>;
 }
 
-/** A player's round photo, or nothing if they skipped it. Their name is always next to it. */
+/** The selfie this screen has for a player, if any. */
+export function usePlayerPhoto(player: PublicPlayer | undefined): Photo | null {
+  const photo = useContext(PhotoContext)[player?.id ?? ""];
+  return photo && photo.version === player?.photo ? photo : null;
+}
+
+/** A player's round photo, dressed in their look, or nothing if they skipped it. Their name is always next to it. */
 export function PlayerPhoto({ player, size = "small" }: { player: PublicPlayer | undefined; size?: "small" | "big" }) {
-  const photos = useContext(PhotoContext);
-  const photo = player && photos[player.id];
-  if (!photo || photo.version !== player.photo) return null;
-  // eslint-disable-next-line @next/next/no-img-element -- the picture is already in memory, so there's nothing for next/image to optimize
-  return <img className={`player-photo ${size}`} src={photo.data} alt="" />;
+  const photo = usePlayerPhoto(player);
+  if (!photo) return null;
+  return (
+    <span className={`player-photo ${size}`}>
+      <Dressed look={photo.look}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- the picture is already in memory, so there's nothing for next/image to optimize */}
+        <img className="player-face" src={photo.data} alt="" />
+      </Dressed>
+    </span>
+  );
 }
 
 /** Pops a player's face up big on the TV when their turn starts, then gets out of the way. */
 export function TurnPhoto({ state }: { state: RoomState }) {
   const turn = turnPhoto(state);
-  if (!turn || turn.player.photo === null) return null;
+  const photo = usePlayerPhoto(turn?.player);
+  if (!turn || !photo) return null;
+  const { title } = LOOKS[photo.look];
   return (
     <div className={`turn-photo team-${turn.player.team}`} style={{ animationDelay: `${turn.delayMs}ms` }}>
       <PlayerPhoto player={turn.player} size="big" />
-      <p className="turn-photo-name">{turn.player.name}, you&apos;re up!</p>
+      <p className="turn-photo-name">
+        {title && <span className="turn-photo-title">{title}</span>}
+        {turn.player.name}, you&apos;re up!
+      </p>
     </div>
   );
 }

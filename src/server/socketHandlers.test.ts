@@ -65,8 +65,8 @@ describe("room events", () => {
     let bobSawIt = false;
     bob.on("room:photo", () => (bobSawIt = true));
     const [onTv, onPhone, bobState] = [photoFor(board), photoFor(ann), nextState(bob, (s) => s.players[0].photo === 1)];
-    expect(await ann.emitWithAck("player:setPhoto", { photo: SELFIE })).toEqual({ ok: true, data: null });
-    const expected = { playerId: joined.data.playerId, version: 1, data: SELFIE };
+    expect(await ann.emitWithAck("player:setPhoto", { photo: SELFIE, look: "hero" })).toEqual({ ok: true, data: null });
+    const expected = { playerId: joined.data.playerId, version: 1, data: SELFIE, look: "hero" };
     expect(await onTv).toEqual(expected);
     expect(await onPhone).toEqual(expected);
     await bobState;

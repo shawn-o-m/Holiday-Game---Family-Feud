@@ -203,7 +203,7 @@ export function registerSocketHandlers(io: GameServer, store: RoomStore = new Ro
       if (role !== "player" || !code || !playerId) {
         return reply({ ok: false, error: "Join a room first." });
       }
-      const result = store.setPhoto(code, playerId, args?.photo);
+      const result = store.setPhoto(code, playerId, args?.photo, args?.look);
       reply(result);
       if (!result.ok) return;
       // Send the picture before the room state that says to show it.
