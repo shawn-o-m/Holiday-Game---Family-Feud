@@ -2170,7 +2170,9 @@ html:has(.board) {
   justify-content: center;
   pointer-events: none;
   opacity: 0;
-  animation: turn-photo 2.6s ease-out forwards;
+  /* On screen for 5 full seconds, plus popping in and fading out. The host's
+     next tap clears it early, so it never hides a new answer. */
+  animation: turn-photo 5.8s ease-out forwards;
 }
 
 .turn-photo .player-photo {
@@ -2194,12 +2196,12 @@ html:has(.board) {
     opacity: 0;
     transform: scale(0.3) rotate(-12deg);
   }
-  12% {
+  5% {
     opacity: 1;
     transform: scale(1.08) rotate(3deg);
   }
-  20%,
-  85% {
+  9%,
+  96% {
     opacity: 1;
     transform: none;
   }
@@ -2296,7 +2298,7 @@ html:has(.board) {
 
 @keyframes turn-photo-still {
   0%,
-  85% {
+  96% {
     opacity: 1;
   }
   100% {
