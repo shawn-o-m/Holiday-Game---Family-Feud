@@ -2,6 +2,7 @@
 import type { RoomState, TeamId } from "@/lib/protocol";
 import type { Beat } from "@/lib/revealBeat";
 import { statusLine } from "@/lib/status";
+import { PlayerPhoto, TurnPhoto } from "./PlayerPhotos";
 import { answerCount, Spotlight, StealHuddle } from "./ShowMoments";
 
 /** The TV board always shows 8 slots, like a real game-show board; unused ones stay blank. */
@@ -28,7 +29,14 @@ export function Scoreboard({ state }: { state: RoomState }) {
   );
 }
 
-export function GameBoard({ state, beat = null }: { state: RoomState; beat?: Beat | null }) {
+interface GameBoardProps {
+  state: RoomState;
+  beat?: Beat | null;
+  /** Pop up the selfie of whoever's turn just started (not right after the TV reloads). */
+  showTurn?: boolean;
+}
+
+export function GameBoard({ state, beat = null, showTurn = false }: GameBoardProps) {
   const { game } = state;
   const showStrikes = game.phase === "play" || game.phase === "steal" ? game.strikes : 0;
   // The big X shown after a strike: one per strike during play (the third
@@ -69,6 +77,7 @@ export function GameBoard({ state, beat = null }: { state: RoomState; beat?: Bea
         })}
       </ol>
       <Podium state={state} team="B" />
+      {showTurn && <TurnPhoto key={game.lastEvent.seq} state={state} />}
       </div>
 
       <div className="board-footer">
@@ -168,13 +177,16 @@ export function Podium({ state, team }: { state: RoomState; team: TeamId }) {
     return null;
   };
   return (
-    <ul className={`podium team-${team}`} aria-label={`${teams[team].name} players`}>
+    <ul className={`podium team-${team} ${roster.length > 5 ? "crowded" : ""}`} aria-label={`${teams[team].name} players`}>
       {roster.map((p) => {
         const state = lit(p.name);
         return (
           <li key={p.id} className={`podium-player ${state ?? ""} ${p.connected ? "" : "away"}`}>
-            {state === "answering" && <span aria-hidden="true">🎤 </span>}
-            {p.name}
+            <PlayerPhoto player={p} />
+            <span>
+              {state === "answering" && <span aria-hidden="true">🎤 </span>}
+              {p.name}
+            </span>
           </li>
         );
       })}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_PLAYERS, RoomStore, WELCOME_MS, cleanPlayerName } from "./rooms";
+import { MAX_PLAYERS, PHOTO_GRACE_MS, RoomStore, WELCOME_MS, cleanPlayerName } from "./rooms";
 
 // A store with predictable codes, tokens and clock, so tests are repeatable.
 function makeStore(codes = ["GQZK", "BCDF", "HJKM"]) {
@@ -73,7 +73,7 @@ describe("RoomStore", () => {
     const { code } = store.createRoom();
     mustJoin(store, " gqzk ", "Grandma");
     expect(store.getState(code)?.players).toEqual([
-      { id: expect.any(String), name: "Grandma", team: null, connected: true },
+      { id: expect.any(String), name: "Grandma", team: null, connected: true, photo: null },
     ]);
   });
 
@@ -112,7 +112,7 @@ describe("RoomStore", () => {
     const again = mustJoin(store, code, "Grandma", first.playerToken);
     expect(again.playerId).toBe(first.playerId);
     expect(store.getState(code)?.players).toEqual([
-      { id: first.playerId, name: "Grandma", team: "A", connected: true },
+      { id: first.playerId, name: "Grandma", team: "A", connected: true, photo: null },
     ]);
   });
 
@@ -224,5 +224,105 @@ describe("RoomStore gameplay helpers", () => {
     expect(store.hostAction(code, { type: "renameTeam", team: "A", name: "  The   Smiths " }).ok).toBe(true);
     expect(store.getState(code)!.teams.A.name).toBe("The Smiths");
     expect(store.hostAction(code, { type: "renameTeam", team: "B", name: "" }).ok).toBe(false);
+  });
+});
+
+describe("player selfies", () => {
+  const SELFIE = "data:image/jpeg;base64,/9j/4AAQSkZJRg==";
+
+  function startedRoom() {
+    const { store, advance } = makeStore();
+    const { code } = store.createRoom();
+    const ann = mustJoin(store, code, "Ann").playerId;
+    const bob = mustJoin(store, code, "Bob").playerId;
+    store.pickTeam(code, ann, "A");
+    store.pickTeam(code, bob, "B");
+    expect(store.setPhoto(code, ann, SELFIE).ok).toBe(true);
+    store.hostAction(code, { type: "startGame" });
+    const photoOf = (id: string) => store.getState(code)!.players.find((p) => p.id === id)!.photo;
+    /** Plays out the current round and jumps to the final scores. */
+    const finishGame = () => {
+      store.hostAction(code, { type: "adjustScore", team: "A", delta: 300 });
+      store.hostAction(code, { type: "giveControl", team: "A" });
+      for (let i = 0; i < 4; i++) store.hostAction(code, { type: "strike" });
+      store.hostAction(code, { type: "nextRound" });
+      expect(store.getState(code)!.game.phase).toBe("gameOver");
+    };
+    return { store, advance, code, ann, bob, photoOf, finishGame };
+  }
+
+  it("are optional, and the room state only says which one to show", () => {
+    const { store, code, ann, bob, photoOf } = startedRoom();
+    expect(photoOf(ann)).toBe(1);
+    expect(photoOf(bob)).toBeNull();
+    expect(JSON.stringify(store.getState(code))).not.toContain("base64");
+    expect(store.getPhotos(code)).toEqual([{ playerId: ann, version: 1, data: SELFIE }]);
+  });
+
+  it("can be retaken or removed", () => {
+    const { store, code, ann, photoOf } = startedRoom();
+    store.setPhoto(code, ann, SELFIE);
+    expect(photoOf(ann)).toBe(2);
+    store.setPhoto(code, ann, null);
+    expect(photoOf(ann)).toBeNull();
+    expect(store.getPhotos(code)).toEqual([]);
+  });
+
+  it("are refused if they aren't small JPEGs", () => {
+    const { store, code, bob, photoOf } = startedRoom();
+    expect(store.setPhoto(code, bob, "https://example.com/me.jpg").ok).toBe(false);
+    expect(store.setPhoto(code, bob, undefined).ok).toBe(false);
+    expect(photoOf(bob)).toBeNull();
+  });
+
+  it("wait a little after the final scores in case of a Fast Round, then are deleted", () => {
+    const { store, advance, code, finishGame } = startedRoom();
+    finishGame();
+    advance(PHOTO_GRACE_MS - 1);
+    expect(store.clearFinishedPhotos()).toEqual([]);
+    expect(store.getPhotos(code)).toHaveLength(1);
+    advance(1);
+    expect(store.clearFinishedPhotos()).toEqual([code]);
+    expect(store.getPhotos(code)).toEqual([]);
+    expect(store.clearFinishedPhotos()).toEqual([]); // nothing left to do
+  });
+
+  it("aren't deleted by the timer if the ending was undone", () => {
+    const { store, advance, code, finishGame } = startedRoom();
+    finishGame();
+    store.hostAction(code, { type: "undo" });
+    advance(PHOTO_GRACE_MS * 2);
+    expect(store.clearFinishedPhotos()).toEqual([]);
+    expect(store.getPhotos(code)).toHaveLength(1);
+  });
+
+  it("last through the Fast Round and are deleted the moment it ends", () => {
+    const { store, advance, code, ann, finishGame } = startedRoom();
+    finishGame();
+    store.hostAction(code, { type: "startFastRound" });
+    advance(PHOTO_GRACE_MS * 2);
+    expect(store.clearFinishedPhotos()).toEqual([]);
+    for (const name of ["Ann", "Bob"]) {
+      expect(store.getPhotos(code)).toHaveLength(1);
+      store.hostAction(code, { type: "fastPickPlayer", name });
+      store.hostAction(code, { type: "fastStartClock" });
+      for (let i = 0; i < 5; i++) store.hostAction(code, { type: "fastAnswer", index: null });
+      for (let i = 0; i < 12 && store.getState(code)!.game.fast!.stage === "reveal"; i++) {
+        store.hostAction(code, { type: "fastRevealNext" });
+      }
+    }
+    expect(store.getState(code)!.game.fast!.stage).toBe("done");
+    expect(store.getPhotos(code)).toEqual([]);
+    // Nobody can add one back to a finished game.
+    expect(store.setPhoto(code, ann, SELFIE).ok).toBe(false);
+  });
+
+  it("are deleted when a new game starts, and undo can't bring them back", () => {
+    const { store, code, finishGame } = startedRoom();
+    finishGame();
+    store.hostAction(code, { type: "newGame" });
+    expect(store.getPhotos(code)).toEqual([]);
+    store.hostAction(code, { type: "undo" });
+    expect(store.getPhotos(code)).toEqual([]);
   });
 });

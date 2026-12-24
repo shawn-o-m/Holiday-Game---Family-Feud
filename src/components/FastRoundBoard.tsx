@@ -4,9 +4,17 @@
 // answers, the clock, and the running total against the 200-point target.
 import type { RoomState } from "@/lib/protocol";
 import { statusLine } from "@/lib/status";
+import { PlayerPhoto, TurnPhoto } from "./PlayerPhotos";
 import { useCountdown } from "./useCountdown";
 
-export function FastRoundBoard({ state, compact = false }: { state: RoomState; compact?: boolean }) {
+interface Props {
+  state: RoomState;
+  compact?: boolean;
+  /** Pop up the selfie of whoever's turn just started (TV only). */
+  showTurn?: boolean;
+}
+
+export function FastRoundBoard({ state, compact = false, showTurn = false }: Props) {
   const fast = state.game.fast!;
   const secondsLeft = useCountdown(fast.stage === "answering" ? fast.clockEndsAt : null);
   const teamName = state.teams[fast.team].name;
@@ -32,7 +40,10 @@ export function FastRoundBoard({ state, compact = false }: { state: RoomState; c
       <div className="fast-columns">
         {[0, 1].map((p) => (
           <div key={p} className={`fast-column ${fast.turn === p && fast.stage !== "done" ? "current" : ""}`}>
-            <p className="fast-player">{fast.players[p] ?? `Player ${p + 1}`}</p>
+            <p className="fast-player">
+              <PlayerPhoto player={state.players.find((x) => x.name === fast.players[p])} />
+              {fast.players[p] ?? `Player ${p + 1}`}
+            </p>
             <ol>
               {fast.rows.map((row, q) => {
                 const cell = row[p];
@@ -48,6 +59,7 @@ export function FastRoundBoard({ state, compact = false }: { state: RoomState; c
             </ol>
           </div>
         ))}
+        {showTurn && <TurnPhoto key={state.game.lastEvent.seq} state={state} />}
       </div>
 
       <div className="fast-total">

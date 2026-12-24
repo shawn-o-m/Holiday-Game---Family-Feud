@@ -17,7 +17,7 @@ function room(overrides: Partial<RoomState["game"]>, players: RoomState["players
   };
 }
 
-const player = (name: string, team: "A" | "B") => ({ id: name, name, team, connected: true });
+const player = (name: string, team: "A" | "B") => ({ id: name, name, team, connected: true, photo: null });
 
 describe("hostGuide", () => {
   it("only makes Start the main action once both teams have players", () => {

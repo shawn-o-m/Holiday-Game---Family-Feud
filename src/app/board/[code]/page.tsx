@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { PhotoProvider } from "@/components/PlayerPhotos";
 import { BoardScreen } from "./BoardScreen";
 
 // The room code comes from the URL (/board/GQZK). Reading it waits for the
@@ -13,5 +14,9 @@ export default function BoardPage({ params }: PageProps<"/board/[code]">) {
 
 async function Board({ params }: Pick<PageProps<"/board/[code]">, "params">) {
   const { code } = await params;
-  return <BoardScreen code={code} />;
+  return (
+    <PhotoProvider>
+      <BoardScreen code={code} />
+    </PhotoProvider>
+  );
 }

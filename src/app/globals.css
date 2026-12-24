@@ -1852,6 +1852,7 @@ html:has(.board) {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
+  align-items: center;
   gap: 0.75rem 1.5rem;
   max-width: 80vw;
 }
@@ -2083,4 +2084,222 @@ html:has(.board) {
   margin: 0.5rem 0 0;
   font-size: 1.6rem;
   font-weight: 900;
+}
+
+/* ---------- player selfies ---------- */
+
+.player-photo {
+  flex: none;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 0.08em solid var(--team-color, var(--gold));
+}
+
+.player-photo.small {
+  width: 2em;
+  margin-right: 0.4em;
+  vertical-align: middle;
+}
+
+.player-photo.big {
+  display: block;
+  border-width: 6px;
+}
+
+.podium-player {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.podium-player .player-photo {
+  transition: width 0.3s;
+}
+
+.podium-player.answering .player-photo {
+  width: 2.8em;
+  border-color: var(--bg);
+}
+
+.fast-player {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2em; /* room for a selfie, so both columns line up */
+}
+
+/* Big families: smaller faces and one-line names, so the lineup still fits beside the board. */
+.podium.crowded {
+  gap: 0.25rem;
+}
+
+.podium.crowded .podium-player {
+  padding: 0.2rem 0.3rem;
+  font-size: clamp(0.8rem, min(1.2vw, 2.1vh), 1.3rem);
+}
+
+.podium.crowded .podium-player > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.podium.crowded .player-photo {
+  width: 1.4em;
+}
+
+.podium.crowded .answering .player-photo {
+  width: 1.9em;
+}
+
+/* The big close-up when someone's turn starts. It covers the middle of the
+   answers, so the question above and the answer clock below stay in view. */
+.board-row,
+.fast-columns {
+  position: relative;
+}
+
+.turn-photo {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 0;
+  animation: turn-photo 2.6s ease-out forwards;
+}
+
+.turn-photo .player-photo {
+  width: min(36vh, 60vw);
+  box-shadow: 0 0 60px color-mix(in srgb, var(--team-color) 80%, transparent);
+}
+
+.turn-photo-name {
+  z-index: 1;
+  margin-top: -5vh;
+  padding: 0.3rem 2rem;
+  border-radius: 999px;
+  background: var(--team-color);
+  color: var(--bg);
+  font-size: clamp(1.5rem, 5vh, 3.5rem);
+  font-weight: 900;
+}
+
+@keyframes turn-photo {
+  0% {
+    opacity: 0;
+    transform: scale(0.3) rotate(-12deg);
+  }
+  12% {
+    opacity: 1;
+    transform: scale(1.08) rotate(3deg);
+  }
+  20%,
+  85% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+.faceoff-photos {
+  display: flex;
+  align-items: flex-end;
+  gap: 4vw;
+  font-size: clamp(1.5rem, 4vh, 3rem);
+  font-weight: 900;
+}
+
+.faceoff-photos p {
+  color: var(--team-color);
+}
+
+.faceoff-photos .player-photo {
+  width: min(28vh, 30vw);
+  margin: 0 auto 1vh;
+}
+
+.round-card:has(.faceoff-photos) {
+  animation-duration: 3.2s;
+}
+
+.selfie-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  max-width: 24rem;
+  padding: 1rem;
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.selfie-card.compact {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 0;
+  background: none;
+}
+
+.selfie-card .player-photo.big {
+  width: 9rem;
+}
+
+.selfie-title {
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+
+.selfie-actions {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.selfie-button {
+  position: relative;
+  cursor: pointer;
+}
+
+.selfie-button.busy {
+  opacity: 0.6;
+}
+
+.selfie-button:focus-within {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* Hidden from view but still reachable by keyboard and screen readers. */
+.selfie-button input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turn-photo {
+    animation-name: turn-photo-still;
+  }
+}
+
+@keyframes turn-photo-still {
+  0%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
 }
