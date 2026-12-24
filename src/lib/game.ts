@@ -43,7 +43,12 @@ export interface GameState {
   buzz: { playerId: string; team: TeamId } | null;
   /** Face-off progress: whose turn it is to answer, what each team got, and who won. */
   faceoff: FaceoffState;
-  /** How many answers each team has given while in control (to rotate players). */
+  /**
+   * Who takes turns for each team this round, in order (player ids). Fixed when
+   * the round starts, so someone joining mid-round can't change whose turn it is.
+   */
+  lineups: Record<TeamId, string[]>;
+  /** How many answers each team has given in control this round (to rotate players). */
   turns: Record<TeamId, number>;
   /** Set when a round ends: who got the points, and how many. */
   roundResult: { team: TeamId; points: number; stolen: boolean } | null;
@@ -223,6 +228,7 @@ export function createGame(
     controllingTeam: null,
     buzz: null,
     faceoff: emptyFaceoff(),
+    lineups: { A: [], B: [] },
     turns: { A: 0, B: 0 },
     roundResult: null,
     winningScore: options.winningScore ?? DEFAULT_WINNING_SCORE,
@@ -294,6 +300,7 @@ export function applyAction(
     s.controllingTeam = null;
     s.buzz = null;
     s.faceoff = emptyFaceoff();
+    s.turns = { A: 0, B: 0 };
     s.stealEndsAt = null;
     s.roundResult = null;
     s.phase = "faceoff";
