@@ -102,6 +102,8 @@ export interface RoomState {
    * round 1): how many milliseconds of it have played. Otherwise null.
    */
   welcomePlayedMs: number | null;
+  /** Whether the TV managed to play the welcome (null: not known yet), so the host isn't left guessing. */
+  welcomeSound: "playing" | "failed" | null;
   /** TV boards watching this room, and how many have their sound on. */
   tv: { boards: number; soundOn: number };
   game: PublicGameState;
@@ -138,6 +140,8 @@ export interface ClientToServerEvents {
   "board:watch": (args: { code: string; soundOn?: boolean }, reply: (result: Result<null>) => void) => void;
   /** A TV board says whether its sound is on, so the host can be warned if it isn't. */
   "board:sound": (args: { on: boolean }) => void;
+  /** A TV board says whether the host's recorded welcome is really playing. */
+  "board:welcome": (args: { playing: boolean }) => void;
   /** A phone joins a room. Send the playerToken from an earlier join to rejoin as the same player. */
   "player:join": (
     args: { code: string; name: string; playerToken?: string },

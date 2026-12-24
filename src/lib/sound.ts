@@ -24,6 +24,7 @@ const STORAGE_KEY = "hfo-sound";
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
+let introPlayer: HTMLAudioElement | null = null; // plan B for the host's welcome
 let output: AudioNode | null = null; // the final compressor, after the studio echo
 let noise: AudioBuffer | null = null;
 let enabled = false;
@@ -155,6 +156,7 @@ export function enableSound(): void {
     wet.gain.value = 0.22;
     master.connect(reverb).connect(wet).connect(glue);
     noise = makeNoise(ctx);
+    prepareIntroPlayer();
   }
   void ctx.resume().catch(() => {});
   unlockSpeech(); // the announcer voice also needs a tap in some browsers
@@ -533,7 +535,7 @@ export function playGameOver() {
 
 export type MusicKind = "theme" | "intro" | "winner" | "clock";
 
-let music: { kind: MusicKind | "hostIntro"; gain: GainNode; timer?: ReturnType<typeof setTimeout> } | null = null;
+let music: { kind: MusicKind | "hostIntro"; gain: GainNode; timer?: ReturnType<typeof setTimeout>; stop?: () => void } | null = null;
 
 export function currentMusic(): MusicKind | "hostIntro" | null {
   return music?.kind ?? null;
@@ -543,6 +545,7 @@ export function stopMusic() {
   introRequest += 1; // also cancels a welcome that is still downloading
   if (!music) return;
   clearTimeout(music.timer);
+  music.stop?.();
   if (ctx) {
     // Fade out instead of cutting off mid-note.
     const g = music.gain;
@@ -609,24 +612,48 @@ export function loadHostIntro(): Promise<ArrayBuffer> {
 }
 
 /**
+ * Plan B: a normal <audio> player, in case the audio engine can't read the
+ * recording. Browsers only let it play later if it first played during a tap,
+ * so this starts it muted and pauses it again right away.
+ */
+function prepareIntroPlayer() {
+  const player = new Audio(HOST_INTRO_URL);
+  player.preload = "auto";
+  player.muted = true;
+  introPlayer = player;
+  player
+    .play()
+    .then(() => {
+      // Unless the welcome has already started for real.
+      if (player.muted) player.pause();
+    })
+    .catch(() => {});
+}
+
+/**
  * Plays the welcome instead of the lobby theme. `playedMs` is how much of it
  * has already gone by, for a TV that was reloaded halfway through.
- * If the recording can't be loaded, the theme simply keeps playing.
+ * Returns whether it's playing, or null if it was skipped while loading.
  */
-export async function playHostIntro(playedMs = 0): Promise<void> {
+export async function playHostIntro(playedMs = 0): Promise<boolean | null> {
   const c = ready();
-  if (!c || !output || music?.kind === "hostIntro") return;
+  if (!c || !output) return false;
+  if (music?.kind === "hostIntro") return true;
   const request = ++introRequest;
   const askedAt = performance.now();
-  let audio: AudioBuffer;
+  let audio: AudioBuffer | null = null;
   try {
     // Decoding uses up the data it's given, so hand it a copy.
     audio = await c.decodeAudioData((await loadHostIntro()).slice(0));
-  } catch {
-    return;
+  } catch (error) {
+    console.error("The audio engine couldn't load the host's welcome", error);
   }
   // While it loaded, the host may have skipped it, or turned the sound off.
-  if (request !== introRequest || !ready()) return;
+  if (request !== introRequest || !ready()) return null;
+  // Being a moment late is fine: start from the top so no words are lost.
+  const late = (playedMs + performance.now() - askedAt) / 1000;
+  const from = late > 2 ? late : 0;
+  if (!audio) return playIntroPlayer(c, from);
   stopMusic();
   const gain = c.createGain();
   // Straight to the output: studio echo would make the words harder to follow.
@@ -635,9 +662,29 @@ export async function playHostIntro(playedMs = 0): Promise<void> {
   source.buffer = audio;
   source.connect(gain);
   music = { kind: "hostIntro", gain };
-  // Being a moment late is fine: start from the top so no words are lost.
-  const late = (playedMs + performance.now() - askedAt) / 1000;
-  source.start(c.currentTime + 0.15, late > 2 ? late : 0);
+  source.start(c.currentTime + 0.15, from);
+  return true;
+}
+
+async function playIntroPlayer(c: AudioContext, from: number): Promise<boolean | null> {
+  const player = introPlayer;
+  if (!player) return false;
+  const request = introRequest;
+  try {
+    player.muted = false;
+    player.currentTime = from;
+    await player.play();
+  } catch (error) {
+    console.error("The backup player couldn't play the host's welcome", error);
+    return false; // the lobby theme just keeps playing
+  }
+  if (request !== introRequest) {
+    player.pause();
+    return null;
+  }
+  stopMusic();
+  music = { kind: "hostIntro", gain: c.createGain(), stop: () => player.pause() };
+  return true;
 }
 
 // The theme: an original, bouncy tune in C major, 4 bars long.

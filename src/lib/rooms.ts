@@ -53,6 +53,8 @@ interface Room {
   boards: Map<string, boolean>;
   /** When the host's recorded welcome started playing (ms), or null. */
   welcomeStartedAt: number | null;
+  /** What the TV last said about playing it. */
+  welcomeSound: RoomState["welcomeSound"];
   teams: Record<TeamId, { name: string }>;
   players: Player[];
   /**
@@ -108,6 +110,7 @@ export class RoomStore {
       boards: new Map(),
       voice: true,
       welcomeStartedAt: null,
+      welcomeSound: null,
       teams: { A: { name: "Team Tinsel" }, B: { name: "Team Snowflake" } },
       players: [],
       photos: new Map(),
@@ -276,9 +279,19 @@ export class RoomStore {
     const room = this.rooms.get(code);
     if (!room) return fail("That room doesn't exist anymore.");
     if (room.game.phase !== "lobby") return fail("The game has already started.");
-    room.welcomeStartedAt ??= this.now();
+    if (room.welcomeStartedAt === null) {
+      room.welcomeStartedAt = this.now();
+      room.welcomeSound = null;
+    }
     this.touch(room);
     return ok(null);
+  }
+
+  /** A TV reports whether the welcome is playing. One working TV is enough. */
+  setWelcomeSound(code: string, playing: boolean): void {
+    const room = this.rooms.get(code);
+    if (!room || room.welcomeStartedAt === null || room.welcomeSound === "playing") return;
+    room.welcomeSound = playing ? "playing" : "failed";
   }
 
   private cancelWelcome(code: string): Result<null> {
@@ -410,6 +423,7 @@ export class RoomStore {
       hostConnected: room.hostConnected,
       voice: room.voice,
       welcomePlayedMs: room.welcomeStartedAt === null ? null : this.now() - room.welcomeStartedAt,
+      welcomeSound: room.welcomeStartedAt === null ? null : room.welcomeSound,
       tv: { boards: room.boards.size, soundOn: [...room.boards.values()].filter(Boolean).length },
       players: room.players.map(({ id, name, team, connected }) => ({
         id,
