@@ -10,6 +10,7 @@ function room(overrides: Partial<RoomState["game"]>, players: RoomState["players
     hostConnected: true,
     voice: true,
     welcomePlayedMs: null,
+    welcomeSound: null,
     tv: { boards: 1, soundOn: 1 },
     players,
     teams: { A: { name: "Tinsel" }, B: { name: "Snowflake" } },
@@ -31,7 +32,8 @@ describe("hostGuide", () => {
     const lobby = room({ phase: "lobby" }, both);
     expect(hostGuide(lobby).actions[0].action).toEqual({ type: "playWelcome" });
     const silent = { ...lobby, tv: { boards: 1, soundOn: 0 } };
-    expect(hostGuide(silent).actions[0].action).toEqual({ type: "startGame" });
+    expect(hostGuide(silent).instruction).toMatch(/sound is off/);
+    expect(hostGuide(silent).actions.map((a) => a.action.type)).toEqual(["playWelcome", "startGame"]);
     expect(hostGuide(silent, true).actions[0].action).toEqual({ type: "playWelcome" });
 
     const waiting = hostGuide(room({ phase: "lobby" }, [...both, { ...player("Cy", "A"), team: null }]));
@@ -40,6 +42,8 @@ describe("hostGuide", () => {
 
     const playing = hostGuide({ ...lobby, welcomePlayedMs: 5000 });
     expect(playing.actions.map((a) => a.action.type)).toEqual(["startGame", "cancelWelcome"]);
+    const failed = hostGuide({ ...lobby, welcomePlayedMs: 5000, welcomeSound: "failed" });
+    expect(failed.instruction).toMatch(/couldn't play/);
   });
 
   it("walks through the face-off", () => {

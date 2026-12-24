@@ -167,6 +167,13 @@ export function registerSocketHandlers(io: GameServer, store: RoomStore = new Ro
       broadcast(code);
     });
 
+    socket.on("board:welcome", (args) => {
+      const { code, role } = socket.data;
+      if (role !== "board" || !code) return;
+      store.setWelcomeSound(code, Boolean(args?.playing));
+      broadcast(code);
+    });
+
     socket.on("player:join", (args, reply) => {
       const token = typeof args?.playerToken === "string" ? args.playerToken : undefined;
       const result = store.joinRoom(String(args?.code ?? ""), String(args?.name ?? ""), token);

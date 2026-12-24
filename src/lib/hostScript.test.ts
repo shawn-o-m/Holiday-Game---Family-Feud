@@ -10,6 +10,7 @@ function room(overrides: Partial<RoomState["game"]>): RoomState {
     hostConnected: true,
     voice: true,
     welcomePlayedMs: null,
+    welcomeSound: null,
     tv: { boards: 1, soundOn: 1 },
     players: [],
     teams: { A: { name: "Tinsel" }, B: { name: "Snowflake" } },

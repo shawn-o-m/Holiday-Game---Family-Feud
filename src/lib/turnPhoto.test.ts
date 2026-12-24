@@ -14,6 +14,7 @@ const room = (game: Partial<PublicGameState>): RoomState => ({
   hostConnected: true,
   voice: true,
   welcomePlayedMs: null,
+  welcomeSound: null,
   tv: { boards: 1, soundOn: 1 },
   game: { ...publicGame(createGame(), []), faceoffPlayers: { A: "Ann", B: "Bob" }, ...game },
 });

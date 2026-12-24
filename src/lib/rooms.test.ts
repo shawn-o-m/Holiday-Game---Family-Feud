@@ -53,6 +53,22 @@ describe("RoomStore", () => {
     expect(store.hostAction(code, { type: "playWelcome" }).ok).toBe(false); // too late: the game is on
   });
 
+  it("remembers whether a TV is really playing the welcome", () => {
+    const { store } = makeStore();
+    const { code } = store.createRoom();
+    store.setWelcomeSound(code, true); // no welcome yet: ignored
+    store.hostAction(code, { type: "playWelcome" });
+    expect(store.getState(code)?.welcomeSound).toBeNull();
+    store.setWelcomeSound(code, false);
+    expect(store.getState(code)?.welcomeSound).toBe("failed");
+    store.setWelcomeSound(code, true); // a second TV managed it
+    store.setWelcomeSound(code, false);
+    expect(store.getState(code)?.welcomeSound).toBe("playing");
+    store.hostAction(code, { type: "cancelWelcome" });
+    store.hostAction(code, { type: "playWelcome" });
+    expect(store.getState(code)?.welcomeSound).toBeNull();
+  });
+
   it("lets the host skip or stop the welcome", () => {
     const { store, advance } = makeStore();
     const { code } = store.createRoom();

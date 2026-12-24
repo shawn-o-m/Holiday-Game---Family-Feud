@@ -27,7 +27,7 @@ import {
 /** How long the game-over fanfare plays before the winner's theme starts. */
 const WINNER_MUSIC_DELAY_MS = 3500;
 
-export function useBoardSounds(state: RoomState | null, soundOn: boolean, beat: Beat | null = null) {
+export function useBoardSounds(state: RoomState | null, soundOn: boolean, beat: Beat | null = null, onWelcome?: (playing: boolean) => void) {
   const lastSeq = useRef<number | null>(null);
   const delayed = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const event = state?.game.lastEvent;
@@ -39,9 +39,15 @@ export function useBoardSounds(state: RoomState | null, soundOn: boolean, beat: 
   // the lobby theme stops first and then the intro can begin.
   const choice = state ? musicFor(state.game, state.welcomePlayedMs !== null) : null;
   const musicKind = choice?.kind ?? null;
-  const welcomePlayedMs = useRef(0);
+  // When the welcome started, on this device's own clock.
+  const playedMs = state?.welcomePlayedMs ?? null;
+  const welcomeStart = useRef(0);
   useEffect(() => {
-    welcomePlayedMs.current = state?.welcomePlayedMs ?? 0;
+    if (playedMs !== null) welcomeStart.current = performance.now() - playedMs;
+  }, [playedMs]);
+  const reportWelcome = useRef(onWelcome);
+  useEffect(() => {
+    reportWelcome.current = onWelcome;
   });
   // Download the welcome while people are joining, so it starts on time.
   useEffect(() => {
@@ -60,7 +66,9 @@ export function useBoardSounds(state: RoomState | null, soundOn: boolean, beat: 
       return () => clearTimeout(timer);
     }
     if (musicKind === "hostIntro") {
-      void playHostIntro(welcomePlayedMs.current);
+      void playHostIntro(performance.now() - welcomeStart.current).then((playing) => {
+        if (playing !== null) reportWelcome.current?.(playing);
+      });
       return;
     }
     playMusic(musicKind, clockEnd ? { endsAt: clockEnd } : {});

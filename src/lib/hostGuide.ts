@@ -33,11 +33,19 @@ export function hostGuide(state: RoomState, soundHere = false): HostGuide {
     case "lobby": {
       const countA = players.filter((p) => p.team === "A").length;
       const countB = players.filter((p) => p.team === "B").length;
+      const canHear = state.tv.soundOn > 0 || soundHere;
       if (state.welcomePlayedMs !== null) {
         return {
           ...base,
           step: "Your welcome is playing",
-          instruction: "Round 1 starts by itself when it ends.",
+          instruction:
+            state.welcomeSound === "failed"
+              ? "The TV couldn't play your recording. Say hello yourself, then skip to round 1."
+              : !canHear
+                ? "The TV's sound is off, so nobody can hear it. Turn it on with the button on the TV screen."
+                : state.welcomeSound === "playing"
+                  ? "Your voice is on the TV now. Round 1 starts by itself when it ends."
+                  : "Round 1 starts by itself when it ends.",
           actions: [
             { label: "Skip to round 1", action: { type: "startGame" } },
             { label: "Stop, not ready yet", action: { type: "cancelWelcome" } },
@@ -47,17 +55,21 @@ export function hostGuide(state: RoomState, soundHere = false): HostGuide {
       const undecided = players.filter((p) => p.connected && !p.team).map((p) => p.name);
       const bothTeams = countA > 0 && countB > 0;
       const ready = bothTeams && undecided.length === 0;
-      const canHear = state.tv.soundOn > 0 || soundHere;
       return {
         ...base,
         step: "Get ready",
-        instruction: ready
+        instruction: ready && !canHear
+          ? "Everyone's in, but the TV's sound is off, so nobody would hear your welcome. Turn it on at the TV first."
+          : ready
           ? `${name("A")} has ${countA} and ${name("B")} has ${countB}. Start when everyone's in!`
           : bothTeams
             ? `Still picking a team: ${undecided.join(", ")}.`
             : "Waiting for players. Each team needs at least one person.",
-        // With no sound on anywhere, go straight to round 1 instead of 40 silent seconds.
-        actions: [{ label: "Start the game", action: { type: canHear ? "playWelcome" : "startGame" }, primary: ready }],
+        actions: [
+          { label: "Start the game", action: { type: "playWelcome" }, primary: ready },
+          // Never skip the welcome quietly: the host decides.
+          ...(canHear ? [] : [{ label: "Start without the welcome", action: { type: "startGame" } } as GuideAction]),
+        ],
       };
     }
 

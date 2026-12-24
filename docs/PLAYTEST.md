@@ -15,7 +15,8 @@ Run through it once with the real TV, the host's device and two phones.
 - [ ] **Selfies (optional).** On one phone, tap "Take a selfie": the photo shows
       next to that name on the TV. On the other, tap "No thanks".
 - [ ] **Start the game.** The host's recorded welcome plays on the TV (about 40
-      seconds, or tap "Skip to round 1"). Then the TV introduces both families, then the Round 1 card.
+      seconds, or tap "Skip to round 1"). The host
+      screen says "Your voice is on the TV now". Then the TV introduces both families, then the Round 1 card.
 - [ ] **Face-off.** The face-off player buzzes on their phone. The TV makes the
       buzz-in sound and the host screen says who buzzed.
 - [ ] **Answers.** Tap a correct answer: "Survey says…", then the ding and applause.

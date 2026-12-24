@@ -19,6 +19,9 @@ import type { RoomState } from "@/lib/protocol";
 import { getSocket } from "@/lib/socket";
 import { enableSound, isSoundBlocked, isSoundEnabled, playSoundCheck } from "@/lib/sound";
 
+/** Tells the host whether their recorded welcome is really playing here. */
+const reportWelcome = (playing: boolean) => getSocket().emit("board:welcome", { playing });
+
 export function BoardScreen({ code }: { code: string }) {
   const [state, setState] = useState<RoomState | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -32,7 +35,7 @@ export function BoardScreen({ code }: { code: string }) {
   // play for events after it (not when someone reloads the TV mid-game).
   const [firstSeq, setFirstSeq] = useState<number | null>(null);
   if (firstSeq === null && state) setFirstSeq(state.game.lastEvent.seq);
-  useBoardSounds(state, soundOn, beat);
+  useBoardSounds(state, soundOn, beat, reportWelcome);
   useAnnouncer(state, soundWorking, beat);
   // The site address, for the QR code. Empty during server rendering; that's
   // fine because the QR only shows once the room state arrives in the browser.
