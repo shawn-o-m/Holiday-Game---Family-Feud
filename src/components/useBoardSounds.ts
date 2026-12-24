@@ -2,13 +2,15 @@
 
 // Plays the right sound when something happens in the game, and the music:
 // the theme in the lobby, the host's welcome when the show starts, the intro at round 1, the clock in the Fast Round
-// and the winner's theme at the end. Used by the TV board.
+// and the victory song at the end. Used by the TV board.
 import { useEffect, useRef } from "react";
+import { AWARD_REVEAL_MS } from "@/lib/awards";
 import type { RoomState } from "@/lib/protocol";
 import { BEAT_MS, type Beat } from "@/lib/revealBeat";
 import { musicFor } from "@/lib/showMusic";
 import {
   currentMusic,
+  duckMusic,
   loadHostIntro,
   playBuzzIn,
   playDing,
@@ -24,7 +26,7 @@ import {
   stopMusic,
 } from "@/lib/sound";
 
-/** How long the game-over fanfare plays before the winner's theme starts. */
+/** How long the game-over fanfare plays before the victory song starts. */
 const WINNER_MUSIC_DELAY_MS = 3500;
 
 export function useBoardSounds(state: RoomState | null, soundOn: boolean, beat: Beat | null = null, onWelcome?: (playing: boolean) => void) {
@@ -116,6 +118,11 @@ export function useBoardSounds(state: RoomState | null, soundOn: boolean, beat: 
         return playFanfare();
       case "end":
         return playGameOver();
+      case "trophy":
+        // The TV names the award first; the fanfare is for the winner.
+        duckMusic(AWARD_REVEAL_MS / 1000 + 3);
+        delayed.current = setTimeout(playFanfare, AWARD_REVEAL_MS);
+        return;
       case "start":
         if (phase !== "faceoff") return;
         // Round 1 opens with the theme; later rounds get a short sting.

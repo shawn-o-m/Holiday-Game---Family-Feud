@@ -16,7 +16,8 @@ families face off to guess the most popular answers to survey questions.
 🎄 **Ready for game night.** Full game (face-off, play or pass, strikes,
 steals, double and triple rounds, sudden death), the Fast Round bonus game,
 TV show music and sounds, family intros, phone buzzers and cheers, optional
-player selfies in costume on the TV (deleted when the game ends). Read the
+player selfies in costume on the TV (deleted when the game ends), and awards
+for the best answer, biggest steal and funniest miss. Read the
 full plan in [`docs/PLAN.md`](docs/PLAN.md), and before a party run through
 [`docs/PLAYTEST.md`](docs/PLAYTEST.md).
 

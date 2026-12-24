@@ -295,6 +295,8 @@ describe("parseHostAction", () => {
       mode: "first",
       questions: [{ id: "fam-001", prompt: "Name a pie" }],
     });
+    expect(parseHostAction({ type: "giveAward", award: "funniestMiss", extra: 1 })).toEqual({ type: "giveAward", award: "funniestMiss" });
+    expect(parseHostAction({ type: "giveAward", award: "worstSinger" })).toBeNull();
     for (const bad of [
       { type: "useFamilyQuestions", mode: "all", questions: [] },
       { type: "useFamilyQuestions", mode: "only", questions: [{ ...pie, answers: [] }] },

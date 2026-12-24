@@ -8,6 +8,7 @@ import type {
   ServerToClientEvents,
   TeamId,
 } from "../lib/protocol";
+import { AWARD_KINDS, type AwardKind } from "../lib/awards";
 import { FAMILY_MODES, parseFamilyQuestions, type FamilyMode } from "../lib/familyQuestions";
 import { CHEERS, TEAM_IDS } from "../lib/protocol";
 import { RoomStore } from "../lib/rooms";
@@ -52,6 +53,7 @@ export function parseHostAction(input: unknown): HostAction | null {
     case "fastPass":
     case "fastTimeUp":
     case "fastRevealNext":
+    case "closeAwards":
       return { type: raw.type };
     case "playOrPass":
       return raw.choice === "play" || raw.choice === "pass" ? { type: "playOrPass", choice: raw.choice } : null;
@@ -81,6 +83,8 @@ export function parseHostAction(input: unknown): HostAction | null {
     case "startFastRound":
       if (raw.team === undefined) return { type: "startFastRound" };
       return isTeam(raw.team) ? { type: "startFastRound", team: raw.team } : null;
+    case "giveAward":
+      return AWARD_KINDS.includes(raw.award as AwardKind) ? { type: "giveAward", award: raw.award as AwardKind } : null;
     case "fastPickPlayer":
       return typeof raw.name === "string" ? { type: "fastPickPlayer", name: raw.name } : null;
     case "fastAnswer":
@@ -251,6 +255,7 @@ export function registerSocketHandlers(io: GameServer, store: RoomStore = new Ro
       socket.data.lastCheerAt = now;
       const player = store.getState(code)?.players.find((p) => p.id === playerId);
       if (!player) return;
+      if (kind === "haha") store.laugh(code, playerId);
       io.to(code).emit("room:cheer", { kind, name: player.name, team: player.team });
     });
 

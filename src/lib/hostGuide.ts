@@ -1,5 +1,6 @@
 // Tells the host what to do next, in plain words, for every moment of the
 // game. The host screen shows this as its big "next step" panel.
+import { AWARD_TITLES } from "./awards";
 import { otherTeam } from "./game";
 import type { HostAction, RoomState, TeamId } from "./protocol";
 
@@ -156,15 +157,26 @@ export function hostGuide(state: RoomState, soundHere = false): HostGuide {
 
     case "gameOver": {
       const winner = game.winner;
+      const award = game.awards?.current;
+      const next = game.awards?.left[0];
+      const result = !winner
+        ? "It's a tie!"
+        : `${name(winner)} wins the game, ${game.scores[winner]} to ${game.scores[otherTeam(winner)]}!`;
+      const onTv = award ? `${AWARD_TITLES[award.kind]} is on the TV: ${award.winner}!` : result;
+      const upNext = next ? ` Next award: ${AWARD_TITLES[next].toLowerCase()}.` : "";
       return {
         ...base,
-        step: "Game over",
-        instruction: !winner
-          ? "It's a tie!"
-          : `${name(winner)} wins the game, ${game.scores[winner]} to ${game.scores[otherTeam(winner)]}!`,
+        step: award ? "Awards" : "Game over",
+        instruction: onTv + upNext,
         actions: [
+          ...(next
+            ? [{ label: `🏆 Show ${AWARD_TITLES[next].toLowerCase()}`, action: { type: "giveAward", award: next } as HostAction, primary: true }]
+            : []),
+          ...(award
+            ? [{ label: "Back to the final scores", action: { type: "closeAwards" } as HostAction, primary: !next }]
+            : []),
           ...(winner
-            ? [{ label: "Play the Fast Round", action: { type: "startFastRound" } as HostAction, primary: true }]
+            ? [{ label: "Play the Fast Round", action: { type: "startFastRound" } as HostAction, primary: !award && !next }]
             : (["A", "B"] as const).map((team) => ({
                 label: `Fast Round for ${name(team)}`,
                 action: { type: "startFastRound", team } as HostAction,

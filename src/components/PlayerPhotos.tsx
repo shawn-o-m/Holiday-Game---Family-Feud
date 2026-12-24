@@ -63,6 +63,19 @@ export function PlayerPhoto({ player, size = "small" }: { player: PublicPlayer |
   );
 }
 
+/** On the winner screen everyone gets a spot: their selfie, or their initial if they skipped it. */
+export function WinnerPhoto({ player }: { player: PublicPlayer }) {
+  const photo = usePlayerPhoto(player);
+  if (photo) return <PlayerPhoto player={player} size="big" />;
+  return (
+    <span className="player-photo big">
+      <span className="player-face player-initial" aria-hidden="true">
+        {[...player.name][0]?.toUpperCase()}
+      </span>
+    </span>
+  );
+}
+
 /** Pops a player's face up big on the TV when their turn starts, then gets out of the way. */
 export function TurnPhoto({ state }: { state: RoomState }) {
   const turn = turnPhoto(state);
