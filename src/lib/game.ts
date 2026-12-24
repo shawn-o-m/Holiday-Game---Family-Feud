@@ -8,6 +8,7 @@
 //                                                            → gameOver
 //   gameOver → fastRound (the bonus game, see fastRound.ts)
 import { applyFastAction, createFastRound, FAST_QUESTIONS, type FastAction, type FastEvent, type FastRound } from "./fastRound";
+import { winningMoment, type AwardKind, type Moment, type ShownAward } from "./awards";
 import type { Result, TeamId } from "./protocol";
 import type { FamilyMode } from "./familyQuestions";
 import { MAX_ANSWERS, QUESTION_BANK, type Question } from "./questions";
@@ -63,6 +64,12 @@ export interface GameState {
   suddenDeath: boolean;
   /** Set when sudden death decides the game (otherwise the higher score wins). */
   winner: TeamId | null;
+  /** Who gave each answer and each miss this game, for the awards at the end (see awards.ts). */
+  moments: Moment[];
+  /** The award on the TV now, after the final scores, or null. */
+  award: ShownAward | null;
+  /** Awards already given this game. */
+  awardsGiven: AwardKind[];
   /** Questions the family wrote, and how to use them. */
   family: { questions: Question[]; mode: FamilyMode };
   /** Counts up on every change, with what happened, so screens can animate it. */
@@ -116,6 +123,8 @@ export type GameEventType =
   | "score"
   | "undo"
   | "fastStart"
+  | "trophy"
+  | "awardsDone"
   | FastEvent;
 
 export type GameAction =
@@ -133,6 +142,8 @@ export type GameAction =
   | { type: "adjustScore"; team: TeamId; delta: number }
   | { type: "newGame" }
   | { type: "startFastRound"; team?: TeamId }
+  | { type: "giveAward"; award: AwardKind }
+  | { type: "closeAwards" }
   | FastAction;
 
 const emptyFaceoff = (): FaceoffState => ({ turn: null, answers: {}, winner: null, clockEndsAt: null, misses: 0, starter: null });
@@ -237,6 +248,9 @@ export function createGame(
     stealEndsAt: null,
     suddenDeath: false,
     winner: null,
+    moments: [],
+    award: null,
+    awardsGiven: [],
     family: { questions: [], mode: "off" },
     lastEvent: { seq: 0, type: "start" },
   };
@@ -486,7 +500,25 @@ export function applyAction(
       s.upcoming = s.upcoming.slice(FAST_QUESTIONS);
       s.fast = createFastRound(team, fastQuestions);
       s.phase = "fastRound";
+      s.award = null;
       event("fastStart");
+      return done();
+    }
+
+    case "giveAward": {
+      if (s.phase !== "gameOver") return fail("Awards come after the final scores.");
+      const moment = winningMoment(s.moments, action.award);
+      if (!moment) return fail("Nobody earned that award this game.");
+      s.award = { kind: action.award, moment };
+      if (!s.awardsGiven.includes(action.award)) s.awardsGiven.push(action.award);
+      event("trophy");
+      return done();
+    }
+
+    case "closeAwards": {
+      if (!s.award) return fail("No award is showing.");
+      s.award = null;
+      event("awardsDone");
       return done();
     }
 

@@ -533,6 +533,8 @@ export function playGameOver() {
 // Music plays on its own volume control, one piece at a time. Starting a new
 // piece fades out the old one.
 
+const MUSIC_VOLUME = 1.2;
+
 export type MusicKind = "theme" | "intro" | "winner" | "clock";
 
 let music: { kind: MusicKind | "hostIntro"; gain: GainNode; timer?: ReturnType<typeof setTimeout>; stop?: () => void } | null = null;
@@ -555,13 +557,21 @@ export function stopMusic() {
   music = null;
 }
 
+/** Turns the music down for a few seconds, so the announcer can be heard over it. */
+export function duckMusic(seconds: number) {
+  if (!ctx || !music) return;
+  const { gain } = music.gain;
+  gain.setTargetAtTime(MUSIC_VOLUME * 0.3, ctx.currentTime, 0.1);
+  gain.setTargetAtTime(MUSIC_VOLUME, ctx.currentTime + seconds, 0.4);
+}
+
 /** Starts a piece of music. Does nothing if that piece is already playing. */
 export function playMusic(kind: MusicKind, options: { endsAt?: number } = {}) {
   const c = ready();
   if (!c || !master || music?.kind === kind) return;
   stopMusic();
   const gain = c.createGain();
-  gain.gain.value = 1.2;
+  gain.gain.value = MUSIC_VOLUME;
   gain.connect(master);
   music = { kind, gain };
   const me = music;
@@ -570,8 +580,7 @@ export function playMusic(kind: MusicKind, options: { endsAt?: number } = {}) {
     scheduleClock(gain, startAt, options.endsAt ?? Date.now() + 20000);
     return;
   }
-  const transpose = kind === "winner" ? 5 : 0;
-  // Loop the theme: queue each loop shortly before the last one ends.
+  // Loop the tune: queue each loop shortly before the last one ends.
   // Timers in JavaScript can run late, so the notes themselves are timed on
   // the audio clock, which never drifts.
   let nextLoopAt = startAt;
@@ -581,8 +590,13 @@ export function playMusic(kind: MusicKind, options: { endsAt?: number } = {}) {
     // The intro starts halfway through the tune and then plays it once in
     // full, so it ends on the tune's last note just before the first question.
     const from = kind === "intro" && loops === 0 ? HALF_TUNE : 0;
-    scheduleThemeLoop(gain, nextLoopAt - c.currentTime, transpose, loops === 0, from);
-    nextLoopAt += THEME_LOOP_SECONDS - from * EIGHTH;
+    if (kind === "winner") {
+      scheduleVictoryLoop(gain, nextLoopAt - c.currentTime);
+      nextLoopAt += VICTORY_LOOP_SECONDS;
+    } else {
+      scheduleThemeLoop(gain, nextLoopAt - c.currentTime, loops === 0, from);
+      nextLoopAt += THEME_LOOP_SECONDS - from * EIGHTH;
+    }
     loops += 1;
     if (kind === "intro" && loops >= 2) {
       me.timer = setTimeout(() => music === me && stopMusic(), (nextLoopAt - c.currentTime - 0.2) * 1000);
@@ -720,24 +734,24 @@ const HALF_TUNE = 16;
 export const INTRO_MUSIC_SECONDS = THEME_LOOP_SECONDS + HALF_TUNE * EIGHTH;
 
 /** Queues the theme once. `from` skips that many eighth notes at the start. */
-function scheduleThemeLoop(out: GainNode, startIn: number, transpose: number, first: boolean, from = 0) {
+function scheduleThemeLoop(out: GainNode, startIn: number, first: boolean, from = 0) {
   const at = (eighths: number) => startIn + (eighths - from) * EIGHTH;
   let offset = 0;
   for (const [midi, beats] of MELODY) {
     if (midi > 0 && offset >= from) {
-      brass(midi + transpose, { start: at(offset), duration: beats * EIGHTH * 0.85, volume: 0.17, output: out });
-      brass(midi + transpose - 12, { start: at(offset), duration: beats * EIGHTH * 0.85, volume: 0.08, output: out });
+      brass(midi, { start: at(offset), duration: beats * EIGHTH * 0.85, volume: 0.17, output: out });
+      brass(midi - 12, { start: at(offset), duration: beats * EIGHTH * 0.85, volume: 0.08, output: out });
     }
     offset += beats;
   }
   offset = 0;
   for (const [midi, beats] of BASS) {
-    if (offset >= from) bass(midi + transpose, { start: at(offset), duration: beats * EIGHTH * 0.9, volume: 0.28, output: out });
+    if (offset >= from) bass(midi, { start: at(offset), duration: beats * EIGHTH * 0.9, volume: 0.28, output: out });
     offset += beats;
   }
   CHORDS.forEach((chord, half) => {
     if (half * 4 < from) return;
-    const notes = chord.map((m) => m + transpose - 12);
+    const notes = chord.map((m) => m - 12);
     stab(notes, { start: at(half * 4 + 1), duration: EIGHTH * 0.5, volume: 0.09, output: out });
     stab(notes, { start: at(half * 4 + 3), duration: EIGHTH * 0.5, volume: 0.09, output: out });
   });
@@ -747,6 +761,67 @@ function scheduleThemeLoop(out: GainNode, startIn: number, transpose: number, fi
     hat(at(e), e % 2 ? 0.035 : 0.055, out);
   }
   if (first) crash(at(from), 0.1, out);
+}
+
+// The victory song: "Deck the Halls", played as a fast brass-band party tune.
+// The melody is a traditional Welsh one from the 1500s, so anyone may use it.
+// Each entry is [MIDI note, eighth notes], like the theme.
+const HALLS_VERSE: [number, number][] = [
+  [79, 3], [77, 1], [76, 2], [74, 2], [72, 2], [74, 2], [76, 2], [72, 2],
+  [74, 1], [76, 1], [77, 1], [74, 1], [76, 3], [74, 1], [72, 2], [71, 2], [72, 4],
+];
+export const VICTORY_MELODY: [number, number][] = [
+  ...HALLS_VERSE,
+  ...HALLS_VERSE,
+  [74, 3], [76, 1], [77, 2], [74, 2], [76, 3], [77, 1], [79, 2], [74, 2],
+  [76, 1], [78, 1], [79, 2], [81, 1], [83, 1], [84, 2], [83, 2], [81, 2], [79, 4],
+  [79, 3], [77, 1], [76, 2], [74, 2], [72, 2], [74, 2], [76, 2], [72, 2],
+  [81, 1], [81, 1], [81, 1], [81, 1], [79, 3], [77, 1], [76, 2], [74, 2], [72, 4],
+];
+
+const C_CHORD = [60, 64, 67];
+const F_CHORD = [60, 65, 69];
+const G_CHORD = [59, 62, 67];
+const E_MINOR = [59, 64, 67];
+const A_MINOR = [60, 64, 69];
+const HALLS_CHORDS = [C_CHORD, C_CHORD, C_CHORD, C_CHORD, G_CHORD, C_CHORD, G_CHORD, C_CHORD];
+/** One chord per half bar (4 eighth notes), with its bass note. */
+export const VICTORY_CHORDS: number[][] = [
+  ...HALLS_CHORDS,
+  ...HALLS_CHORDS,
+  G_CHORD, G_CHORD, C_CHORD, G_CHORD, E_MINOR, A_MINOR, G_CHORD, G_CHORD,
+  C_CHORD, C_CHORD, C_CHORD, C_CHORD, F_CHORD, C_CHORD, G_CHORD, C_CHORD,
+];
+const BASS_NOTES = new Map([[C_CHORD, 48], [F_CHORD, 53], [G_CHORD, 43], [E_MINOR, 40], [A_MINOR, 45]]);
+
+const VICTORY_EIGHTH = 60 / 176 / 2; // 176 beats per minute
+const VICTORY_LOOP_SECONDS = VICTORY_MELODY.reduce((sum, [, beats]) => sum + beats, 0) * VICTORY_EIGHTH;
+
+/** Queues the victory song once (about 22 seconds). */
+function scheduleVictoryLoop(out: GainNode, startIn: number) {
+  const at = (eighths: number) => startIn + eighths * VICTORY_EIGHTH;
+  let offset = 0;
+  for (const [midi, beats] of VICTORY_MELODY) {
+    const duration = beats * VICTORY_EIGHTH * 0.88;
+    brass(midi, { start: at(offset), duration, volume: 0.15, output: out });
+    brass(midi - 12, { start: at(offset), duration, volume: 0.08, output: out });
+    offset += beats;
+  }
+  VICTORY_CHORDS.forEach((chord, half) => {
+    // Oom-pah: the bass on the beat, the chord right after it.
+    const root = BASS_NOTES.get(chord)!;
+    bass(root, { start: at(half * 4), duration: VICTORY_EIGHTH * 1.8, volume: 0.28, output: out });
+    bass(root + 7, { start: at(half * 4 + 2), duration: VICTORY_EIGHTH * 1.8, volume: 0.24, output: out });
+    stab(chord, { start: at(half * 4 + 1), duration: VICTORY_EIGHTH * 0.6, volume: 0.09, output: out });
+    stab(chord, { start: at(half * 4 + 3), duration: VICTORY_EIGHTH * 0.6, volume: 0.09, output: out });
+  });
+  for (let e = 0; e < offset; e++) {
+    if (e % 4 === 0) kick(at(e), 0.45, out);
+    if (e % 4 === 2) snare(at(e), 0.16, out);
+    hat(at(e), e % 2 ? 0.05 : 0.035, out); // off-beat hats jingle like sleigh bells
+  }
+  // A cymbal at the start of each of the song's four lines.
+  for (let line = 0; line < 4; line++) crash(at(line * 32), 0.1, out);
 }
 
 /**

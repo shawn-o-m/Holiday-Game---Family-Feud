@@ -31,6 +31,8 @@ export function statusLine(state: RoomState): string {
       return `${name(result.team)} ${verb} ${result.points} points!`;
     }
     case "gameOver": {
+      // Phones don't name the winner, so they never beat the TV to it.
+      if (game.awards?.current) return "🏆 It's awards time! Watch the TV.";
       if (!game.winner) return "It's a tie! 🎉";
       return `${name(game.winner)} wins the game! 🎉`;
     }

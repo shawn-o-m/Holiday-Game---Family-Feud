@@ -1,6 +1,7 @@
 // Room logic: plain TypeScript with no networking, so it's easy to test.
 // The Socket.IO layer (src/server/socketHandlers.ts) calls into this.
 import { randomUUID } from "node:crypto";
+import { addLaugh, addMoment, awardsLeft, type PublicAward, type PublicAwards } from "./awards";
 import { publicFastRound } from "./fastRound";
 import { generateRoomCode, normalizeRoomCode } from "./roomCode";
 import {
@@ -382,6 +383,12 @@ export class RoomStore {
     return this.updateGame(code, { type: "buzz", playerId: player.id, team, at: this.now() });
   }
 
+  /** A player tapped "Ha ha!": it counts towards the funniest miss award. */
+  laugh(code: string, playerId: string): void {
+    const room = this.rooms.get(code);
+    if (room) addLaugh(room.game, playerId);
+  }
+
   /** The current question with all its answers. Only the host should see this. */
   getHostQuestion(code: string): Question | null {
     const game = this.rooms.get(code)?.game;
@@ -397,8 +404,10 @@ export class RoomStore {
   private updateGame(code: string, action: GameAction): Result<null> {
     const room = this.rooms.get(code);
     if (!room) return fail("That room doesn't exist anymore.");
+    const answering = whoAnswers(room.game, room.players);
     const result = applyAction(room.game, action, this.questions);
     if (!result.ok) return result;
+    result.data.moments = action.type === "newGame" ? [] : addMoment(room.game, result.data, answering);
     room.history.push(room.game);
     if (room.history.length > UNDO_LIMIT) room.history.shift();
     room.game = result.data;
@@ -433,7 +442,7 @@ export class RoomStore {
         connected,
         photo: room.photos.get(id)?.version ?? null,
       })),
-      game: publicGame(room.game, room.players),
+      game: publicGame(room.game, room.players, { A: room.teams.A.name, B: room.teams.B.name }),
     };
   }
 
@@ -455,8 +464,43 @@ export class RoomStore {
   }
 }
 
+type RosterPlayer = Omit<PublicPlayer, "photo">;
+
+/** The player whose answer the host is waiting for, or null if nobody in particular is up. */
+function whoAnswers(game: GameState, players: RosterPlayer[]): { id: string; team: TeamId } | null {
+  const { faceoff, faceoffPlayers, controllingTeam, upNext } = publicGame(game, players);
+  const team = game.phase === "faceoff" ? faceoff.turn : game.phase === "play" ? controllingTeam : null;
+  if (!team) return null;
+  const name = game.phase === "faceoff" ? faceoffPlayers[team] : upNext;
+  const player = players.find((p) => p.team === team && p.name === name);
+  return player ? { id: player.id, team } : null;
+}
+
+/** The awards ceremony as everyone may see it. */
+function publicAwards(game: GameState, players: RosterPlayer[], teamNames: Record<TeamId, string>): PublicAwards {
+  let current: PublicAward | null = null;
+  if (game.award) {
+    const { kind, moment } = game.award;
+    current = {
+      kind,
+      playerIds: moment.playerId ? [moment.playerId] : players.filter((p) => p.team === moment.team).map((p) => p.id),
+      winner: players.find((p) => p.id === moment.playerId)?.name ?? teamNames[moment.team],
+      team: moment.team,
+      prompt: moment.prompt,
+      answer: moment.kind === "answer" ? moment.text : null,
+      points: moment.kind === "miss" ? null : moment.points,
+      laughs: moment.kind === "miss" ? moment.laughs.length : 0,
+    };
+  }
+  return { current, left: awardsLeft(game) };
+}
+
 /** The game as everyone may see it: unrevealed answers are hidden. */
-export function publicGame(game: GameState, players: Omit<PublicPlayer, "photo">[]): PublicGameState {
+export function publicGame(
+  game: GameState,
+  players: RosterPlayer[],
+  teamNames: Record<TeamId, string> = { A: "Team A", B: "Team B" },
+): PublicGameState {
   const buzzer = game.buzz && players.find((p) => p.id === game.buzz!.playerId);
   // Players take turns in the order they joined.
   const pick = (team: TeamId, count: number): string | null => {
@@ -510,6 +554,7 @@ export function publicGame(game: GameState, players: Omit<PublicPlayer, "photo">
     fast: game.fast && publicFastRound(game.fast),
     suddenDeath: game.suddenDeath,
     winner: game.phase === "gameOver" || game.phase === "fastRound" ? leader(game) : null,
+    awards: game.phase === "gameOver" ? publicAwards(game, players, teamNames) : null,
     family: { count: game.family.questions.length, mode: game.family.mode },
     lastEvent: { ...game.lastEvent },
   };

@@ -1,6 +1,7 @@
 // The host's script: a game-show line to read out loud at each moment, so
 // whoever hosts sounds like they've done it for years. Shown on the host
 // screen under the "next step" panel. Our own words, in a game-show style.
+import { AWARD_TITLES } from "./awards";
 import { otherTeam } from "./game";
 import type { RoomState, TeamId } from "./protocol";
 
@@ -57,6 +58,9 @@ export function hostLine(state: RoomState): string | null {
     }
 
     case "gameOver": {
+      const award = game.awards?.current;
+      if (award) return `The award for ${AWARD_TITLES[award.kind].toLowerCase()} goes to… ${award.winner}!`;
+      if (game.awards?.left.length) return "What a game! And now, it's time for the awards!";
       const winner = game.winner;
       if (!winner) return "What a game! It's a tie!";
       return `Congratulations, ${name(winner)}! Now, who's ready for the Fast Round?`;

@@ -3,9 +3,11 @@
 // The TV screen: big room code, a QR code to join, and the team lineups.
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
+import { AwardCard } from "@/components/AwardCard";
 import { CheerOverlay } from "@/components/Cheers";
 import { FastRoundBoard } from "@/components/FastRoundBoard";
 import { GameBoard } from "@/components/GameBoard";
+import { AWARD_REVEAL_MS } from "@/lib/awards";
 import { BEAT_MS } from "@/lib/revealBeat";
 import { Confetti, FamilyIntro, RoundCard, WinnerScreen } from "@/components/ShowMoments";
 import { SoundButton, useSoundBlocked, useSoundEnabled } from "@/components/SoundButton";
@@ -107,7 +109,7 @@ export function BoardScreen({ code }: { code: string }) {
     const { game } = state;
     const fresh = firstSeq !== null && game.lastEvent.seq !== firstSeq;
     const event = fresh ? game.lastEvent.type : null;
-    const celebrate = event === "award" || event === "end" || event === "fastWin";
+    const celebrate = event === "award" || event === "end" || event === "fastWin" || event === "trophy";
     return (
       <main className="screen board">
         <div className="board-tools">
@@ -116,6 +118,8 @@ export function BoardScreen({ code }: { code: string }) {
         </div>
         {game.phase === "fastRound" ? (
           <FastRoundBoard state={state} showTurn={fresh} />
+        ) : game.awards?.current ? (
+          <AwardCard key={`award-${game.lastEvent.seq}`} state={state} award={game.awards.current} />
         ) : game.phase === "gameOver" ? (
           <WinnerScreen state={state} />
         ) : (
@@ -129,7 +133,7 @@ export function BoardScreen({ code }: { code: string }) {
             <RoundCard state={state} />
           ))}
         {celebrate && (
-          <Confetti key={game.lastEvent.seq} delay={beat?.seq === game.lastEvent.seq ? BEAT_MS / 1000 : 0} />
+          <Confetti key={`confetti-${game.lastEvent.seq}`} delay={(event === "trophy" ? AWARD_REVEAL_MS : beat?.seq === game.lastEvent.seq ? BEAT_MS : 0) / 1000} />
         )}
         <CheerOverlay soundOn={soundOn} />
         {startScreen}

@@ -1429,7 +1429,7 @@ a.button {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2rem;
+  gap: clamp(0.75rem, 3vh, 2rem);
 }
 
 .winner-name {
@@ -1459,7 +1459,7 @@ a.button {
 
 .winner-score strong {
   color: var(--text);
-  font-size: clamp(3rem, 7vw, 6rem);
+  font-size: clamp(3rem, min(7vw, 10vh), 6rem);
 }
 
 .winner-score.top {
@@ -2449,4 +2449,186 @@ html:has(.board) {
 .teams-large .team ul:has(li:nth-child(6)) {
   display: grid;
   grid-template-columns: 1fr 1fr;
+}
+
+/* ---------- awards after the final scores ---------- */
+
+.award-card {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2vh;
+  text-align: center;
+}
+
+.award-title {
+  color: var(--gold);
+  font-size: clamp(2.5rem, 9vh, 6rem);
+  font-weight: 900;
+  line-height: 1.1;
+  animation: title-zoom 0.8s ease-out;
+}
+
+/* The winner pops in after the award's name (AWARD_REVEAL_MS sets the delay). */
+.award-winner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5vh;
+  animation: award-winner 0.6s ease-out backwards;
+}
+
+.award-photos {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1.5vh 4vw;
+}
+
+.award-photos .player-photo {
+  width: min(34vh, 60vw);
+}
+
+/* Hats and capes stick out, so leave room around the photo. */
+.award-photos .player-photo:has(.look-art) {
+  width: min(27vh, 50vw);
+  margin: 7vh 2vw 6vh;
+}
+
+.award-photos.few .player-photo {
+  width: min(18vh, 20vw);
+}
+
+.award-photos.few .player-photo:has(.look-art) {
+  width: min(14vh, 16vw);
+  margin: 4vh 1vw 3.5vh;
+}
+
+.award-photos.many .player-photo {
+  width: min(12vh, 10vw);
+}
+
+.award-photos.many .player-photo:has(.look-art) {
+  width: min(9vh, 8vw);
+  margin: 2.7vh 0.5vw 2.4vh;
+}
+
+.award-name {
+  padding: 0.2em 1em;
+  border-radius: 999px;
+  background: var(--team-color);
+  color: var(--bg);
+  font-size: clamp(2rem, 7vh, 5rem);
+  font-weight: 900;
+}
+
+.award-quote {
+  font-size: clamp(1.5rem, 5vh, 3.5rem);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.award-detail {
+  color: var(--muted);
+  font-size: clamp(1.1rem, 3vh, 2rem);
+}
+
+@keyframes award-winner {
+  0% {
+    opacity: 0;
+    transform: scale(0.4) rotate(-8deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.06) rotate(2deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .award-title {
+    animation: none;
+  }
+  .award-winner {
+    animation-name: fade-in-still;
+  }
+}
+
+@keyframes fade-in-still {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---------- the winning team ---------- */
+
+.winning-team {
+  --face: min(20vh, 18vw);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1vh 4vw;
+  list-style: none;
+  font-size: clamp(1.2rem, 4vh, 2.6rem);
+  font-weight: 900;
+}
+
+.winning-team.some {
+  --face: min(14vh, 11vw);
+  font-size: clamp(1rem, 2.8vh, 1.8rem);
+}
+
+.winning-team.many {
+  --face: min(10vh, 8vw);
+  gap: 0 2.5vw;
+  font-size: clamp(0.9rem, 2.2vh, 1.4rem);
+}
+
+.winning-team li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--team-color);
+  animation: award-winner 0.6s ease-out backwards;
+}
+
+/* Everyone bops along to the victory song. */
+.winning-face {
+  animation: bop 0.68s ease-in-out infinite alternate;
+}
+
+.winning-team .player-photo {
+  width: var(--face);
+  margin: calc(var(--face) * 0.12);
+}
+
+/* Hats and capes stick out, so leave room around the photo. */
+.winning-team .player-photo:has(.look-art) {
+  width: calc(var(--face) * 0.8);
+  margin: calc(var(--face) * 0.24) calc(var(--face) * 0.2) calc(var(--face) * 0.2);
+}
+
+.player-initial {
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: calc(var(--face) * 0.45);
+}
+
+@keyframes bop {
+  from {
+    transform: translateY(3%) rotate(-5deg);
+  }
+  to {
+    transform: translateY(-5%) rotate(5deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .winning-team li,
+  .winning-face {
+    animation: none;
+  }
 }

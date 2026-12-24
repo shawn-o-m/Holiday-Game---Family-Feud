@@ -2,6 +2,7 @@
 // over Socket.IO, with its exact shape. Both sides import these types, so
 // TypeScript catches it if they ever disagree.
 
+import type { PublicAwards } from "./awards";
 import type { FamilyMode } from "./familyQuestions";
 import type { PublicFastRound } from "./fastRound";
 import type { GameAction, GameEventType, Phase } from "./game";
@@ -11,7 +12,7 @@ import type { Question } from "./questions";
 export type TeamId = "A" | "B";
 
 /** Reactions players can send from their phones; the TV shows them and plays a cheer. */
-export const CHEERS = ["good", "clap", "ooh"] as const;
+export const CHEERS = ["good", "clap", "ooh", "haha"] as const;
 export type CheerKind = (typeof CHEERS)[number];
 export interface Cheer {
   kind: CheerKind;
@@ -86,6 +87,8 @@ export interface PublicGameState {
   suddenDeath: boolean;
   /** Once the main game is over: the winning team, or null for a tie. */
   winner: TeamId | null;
+  /** The awards ceremony, once the main game is over. */
+  awards: PublicAwards | null;
   /** How many family-written questions are in this game, and how they're used. */
   family: { count: number; mode: FamilyMode };
   lastEvent: { seq: number; type: GameEventType; index?: number };

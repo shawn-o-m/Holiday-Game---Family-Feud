@@ -29,6 +29,13 @@ Run through it once with the real TV, the host's device and two phones.
       the same game (tap to start the show again for sound).
 - [ ] **iPhone on silent.** If an iPhone or iPad is the board, flip its silent
       switch on: sound should still play.
+- [ ] **The winning team.** At the final scores, everyone on the winning team
+      appears on the TV with their selfie, and "Deck the Halls" plays.
+- [ ] **Awards.** During the game, tap "Ha ha!" on a phone right after a wrong
+      answer. After the final scores, the host taps "Show best answer", "Show
+      biggest steal" (if there was one) and "Show funniest miss" (the miss with
+      the most laughs). Do this within 5 minutes and before the Fast Round,
+      because selfies are deleted after that.
 - [ ] **Fast Round.** Finish a game (or use the More menu to add points) and
       play the Fast Round: clock music, duplicate "beep beep", the reveal.
 

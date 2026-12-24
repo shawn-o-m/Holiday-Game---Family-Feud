@@ -1,7 +1,8 @@
 "use client";
 
-// Cheers: players tap "Good answer!" (or a clap, or an "ooh") on their
-// phones, and the TV shows it floating up with a sound, like a studio audience.
+// Cheers: players tap "Good answer!" (or a clap, an "ooh" or a "ha ha") on
+// their phones, and the TV shows it floating up with a sound, like a studio
+// audience. Laughs also decide the funniest miss award (see lib/awards.ts).
 import { useEffect, useRef, useState } from "react";
 import type { Cheer, CheerKind } from "@/lib/protocol";
 import { getSocket } from "@/lib/socket";
@@ -11,6 +12,7 @@ const LABELS: Record<CheerKind, string> = {
   good: "👏 Good answer!",
   clap: "🎉",
   ooh: "😬 Ooh!",
+  haha: "😂 Ha ha!",
 };
 
 /** The cheer buttons on a phone. */

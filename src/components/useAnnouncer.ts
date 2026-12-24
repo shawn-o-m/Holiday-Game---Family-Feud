@@ -4,6 +4,7 @@
 // the suspense beat, sends the other family into the steal huddle and
 // congratulates the winner. The host can switch it off from their screen.
 import { useEffect, useRef } from "react";
+import { AWARD_REVEAL_MS, AWARD_TITLES } from "@/lib/awards";
 import { FIRST_QUESTION_MS } from "@/lib/opening";
 import type { RoomState } from "@/lib/protocol";
 import type { Beat } from "@/lib/revealBeat";
@@ -53,6 +54,12 @@ export function useAnnouncer(state: RoomState | null, soundOn: boolean, beat: Be
         const thieves = teams[game.controllingTeam === "A" ? "B" : "A"].name;
         later(2600, () => voiceLines.steal(thieves));
       }
+      return;
+    }
+    const award = game.awards?.current;
+    if (event.type === "trophy" && award) {
+      speak(voiceLines.award(AWARD_TITLES[award.kind]));
+      later(AWARD_REVEAL_MS + 200, () => `${award.winner}!`);
       return;
     }
     if (event.type === "end") {

@@ -12,6 +12,7 @@ export const voiceLines = {
   },
   surveySays: "Survey says!",
   steal: (team: string) => `${team}, huddle up! You have one answer to steal the points.`,
+  award: (title: string) => `The award for ${title.toLowerCase()} goes to…`,
   winner: (team: string | null) => (team ? `Congratulations, ${team}! You win!` : "It's a tie! What a game!"),
 };
 

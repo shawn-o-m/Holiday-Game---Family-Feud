@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { FAMILY_INTRO_MS } from "@/lib/opening";
 import type { RoomState, TeamId } from "@/lib/protocol";
-import { FaceoffPhotos, PlayerPhoto } from "./PlayerPhotos";
+import { FaceoffPhotos, PlayerPhoto, WinnerPhoto } from "./PlayerPhotos";
 import { useCountdown } from "./useCountdown";
 
 const CONFETTI_COLORS = ["#f5c542", "#e5484d", "#3e9bff", "#3ecf8e", "#ffffff"];
@@ -93,6 +93,24 @@ export function FamilyIntro({ state }: { state: RoomState }) {
 /** "Top 6 answers on the board", like the show says for every question. */
 export const answerCount = (n: number) => (n === 1 ? "Top answer on the board" : `Top ${n} answers on the board`);
 
+/** Everyone on the winning team, dancing in their selfies and costumes. */
+function WinningTeam({ state, team }: { state: RoomState; team: TeamId }) {
+  const roster = state.players.filter((p) => p.team === team);
+  const size = roster.length > 8 ? "many" : roster.length > 4 ? "some" : "few";
+  return (
+    <ul className={`winning-team team-${team} ${size}`}>
+      {roster.map((p, i) => (
+        <li key={p.id} style={{ animationDelay: `${0.8 + i * 0.25}s` }}>
+          <span className="winning-face" style={{ animationDelay: `${(i % 2) * -0.33}s` }}>
+            <WinnerPhoto player={p} />
+          </span>
+          {p.name}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** The end of the main game: the winning family, big. */
 export function WinnerScreen({ state }: { state: RoomState }) {
   const { scores } = state.game;
@@ -104,7 +122,10 @@ export function WinnerScreen({ state }: { state: RoomState }) {
       {tie ? (
         <h1 className="winner-name">It&apos;s a tie!</h1>
       ) : (
-        <h1 className={`winner-name team-${winner}`}>🏆 {state.teams[winner].name} wins!</h1>
+        <>
+          <h1 className={`winner-name team-${winner}`}>🏆 {state.teams[winner].name} wins!</h1>
+          <WinningTeam state={state} team={winner} />
+        </>
       )}
       <div className="winner-scores">
         {(["A", "B"] as const).map((team) => (
@@ -114,7 +135,9 @@ export function WinnerScreen({ state }: { state: RoomState }) {
           </div>
         ))}
       </div>
-      <p className="hint">Up next, maybe: the Fast Round bonus game!</p>
+      <p className="hint">
+        {state.game.awards?.left.length ? "Up next: the awards!" : "Up next, maybe: the Fast Round bonus game!"}
+      </p>
     </div>
   );
 }
