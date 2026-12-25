@@ -19,6 +19,7 @@ import { useFamilyQuestions } from "@/lib/familyStore";
 import { FastRoundHost } from "./FastRoundHost";
 import { Scoreboard } from "./GameBoard";
 import { AutoHostPanel, AutoHostSwitch, PhoneAnswersSwitch, SaidCard } from "./AutoHostPanel";
+import { WalkOnSettings } from "./WalkOnSettings";
 import { useSoundEnabled } from "./SoundButton";
 import { FaceoffClock } from "./ShowMoments";
 
@@ -177,6 +178,7 @@ export function HostControls({
         <>
           <PhoneAnswersSwitch state={state} send={send} />
           <AutoHostSwitch state={state} send={send} />
+          <WalkOnSettings state={state} send={send} />
         </>
       )}
       {game.phase === "lobby" && <TeamNames state={state} send={send} />}

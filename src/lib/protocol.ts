@@ -9,6 +9,7 @@ import type { GameAction, GameEventType, Phase } from "./game";
 import type { LookId } from "./looks";
 import type { MicSignal } from "./micSignal";
 import type { Question } from "./questions";
+import type { EntranceId } from "./walkOn";
 
 export type TeamId = "A" | "B";
 
@@ -34,6 +35,10 @@ export interface PublicPlayer {
    * to resend with every change to the room.
    */
   photo: number | null;
+  /** How the TV announces them when they walk on, or null if they didn't pick one. */
+  nickname: string | null;
+  /** Their walk-on style, or null for "surprise me". */
+  entrance: EntranceId | null;
 }
 
 /** A player's selfie: a small square JPEG, as a data URL, and the look they put on it. */
@@ -144,6 +149,23 @@ export interface HostSaid {
   closest: number | null;
 }
 
+/** One player's entrance on the TV. */
+export interface WalkOn {
+  /** Goes up with every entrance, so screens can tell them apart. */
+  id: number;
+  playerId: string;
+  nextPlayerId: string | null;
+  entrance: EntranceId;
+  /** "3 of 8". */
+  number: number;
+  total: number;
+  /** The first of their family, so the announcer also says the family's name. */
+  firstOfTeam: boolean;
+  /** How long it lasts, and how much of it has gone by (ms). */
+  ms: number;
+  playedMs: number;
+}
+
 /** Everything a screen needs to draw itself. Sent whenever it changes. */
 export interface RoomState {
   code: string;
@@ -159,6 +181,10 @@ export interface RoomState {
   welcomePlayedMs: number | null;
   /** Whether the TV managed to play the welcome (null: not known yet), so the host isn't left guessing. */
   welcomeSound: "playing" | "failed" | null;
+  /** Does every player get a walk-on moment before round 1? The host can switch it off. */
+  walkOns: boolean;
+  /** Who is walking on right now, or null. */
+  walkOn: WalkOn | null;
   /** TV boards watching this room, and how many have their sound on. */
   tv: { boards: number; soundOn: number };
   auto: PublicAuto;
@@ -176,7 +202,15 @@ export type HostAction =
   | { type: "renameTeam"; team: TeamId; name: string }
   // Start the show: the host's recorded welcome plays, then round 1 starts by itself.
   | { type: "playWelcome" }
-  // Stop the welcome and go back to the lobby.
+  // Go to the walk-ons, skipping the welcome (or the rest of it).
+  | { type: "startWalkOns" }
+  // Move on from this player's entrance (`id` from the room state, so a late tap can't skip someone else).
+  | { type: "nextWalkOn"; id: number }
+  // Walk-ons before round 1, or not.
+  | { type: "setWalkOns"; on: boolean }
+  // Take back a nickname that shouldn't be on the TV.
+  | { type: "clearNickname"; playerId: string }
+  // Stop the welcome or the walk-ons and go back to the lobby.
   | { type: "cancelWelcome" }
   // Turn the TV's announcer voice on or off.
   | { type: "setVoice"; on: boolean }
@@ -235,6 +269,11 @@ export interface ClientToServerEvents {
   "player:cheer": (args: { kind: CheerKind }) => void;
   /** A player picks (or switches) team. */
   "player:pickTeam": (args: { team: TeamId }, reply: (result: Result<null>) => void) => void;
+  /** A player sets up their walk-on. Both parts are optional. */
+  "player:setWalkOn": (
+    args: { nickname: string; entrance: EntranceId | null },
+    reply: (result: Result<null>) => void,
+  ) => void;
   /** A player adds, retakes or (with null) removes their optional selfie. */
   "player:setPhoto": (args: { photo: string | null; look?: LookId }, reply: (result: Result<null>) => void) => void;
 }

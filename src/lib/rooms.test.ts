@@ -89,7 +89,7 @@ describe("RoomStore", () => {
     const { code } = store.createRoom();
     mustJoin(store, " gqzk ", "Grandma");
     expect(store.getState(code)?.players).toEqual([
-      { id: expect.any(String), name: "Grandma", team: null, connected: true, photo: null },
+      { id: expect.any(String), name: "Grandma", team: null, connected: true, photo: null, nickname: null, entrance: null },
     ]);
   });
 
@@ -128,7 +128,7 @@ describe("RoomStore", () => {
     const again = mustJoin(store, code, "Grandma", first.playerToken);
     expect(again.playerId).toBe(first.playerId);
     expect(store.getState(code)?.players).toEqual([
-      { id: first.playerId, name: "Grandma", team: "A", connected: true, photo: null },
+      { id: first.playerId, name: "Grandma", team: "A", connected: true, photo: null, nickname: null, entrance: null },
     ]);
   });
 
@@ -310,6 +310,115 @@ describe("RoomStore gameplay helpers", () => {
     expect(store.hostAction(code, { type: "renameTeam", team: "A", name: "  The   Smiths " }).ok).toBe(true);
     expect(store.getState(code)!.teams.A.name).toBe("The Smiths");
     expect(store.hostAction(code, { type: "renameTeam", team: "B", name: "" }).ok).toBe(false);
+  });
+});
+
+describe("walk-ons", () => {
+  /** Two families: Ann and Cy against Bob. */
+  function lobby() {
+    const { store, advance } = makeStore();
+    const { code } = store.createRoom();
+    const join = (name: string, team: "A" | "B") => {
+      const { playerId } = mustJoin(store, code, name);
+      store.pickTeam(code, playerId, team);
+      return playerId;
+    };
+    const [ann, bob, cy] = [join("Ann", "A"), join("Bob", "B"), join("Cy", "A")];
+    const walkOn = () => store.getState(code)!.walkOn;
+    return { store, advance, code, join, ann, bob, cy, walkOn };
+  }
+
+  it("follow the welcome, one family at a time, and then round 1 starts", () => {
+    const { store, advance, code, ann, bob, cy, walkOn } = lobby();
+    store.hostAction(code, { type: "playWelcome" });
+    advance(WELCOME_MS);
+    expect(store.finishWelcomes()).toEqual([code]);
+    expect(store.getState(code)).toMatchObject({ welcomePlayedMs: null, game: { phase: "lobby" } });
+    expect(walkOn()).toMatchObject({ playerId: ann, nextPlayerId: cy, number: 1, total: 3, firstOfTeam: true, playedMs: 0 });
+
+    advance(walkOn()!.ms - 1);
+    expect(store.runWalkOns()).toEqual([]);
+    advance(1);
+    expect(store.runWalkOns()).toEqual([code]);
+    expect(walkOn()).toMatchObject({ playerId: cy, number: 2, firstOfTeam: false });
+    advance(walkOn()!.ms);
+    store.runWalkOns();
+    expect(walkOn()).toMatchObject({ playerId: bob, nextPlayerId: null, firstOfTeam: true });
+    advance(walkOn()!.ms);
+    expect(store.runWalkOns()).toEqual([code]);
+    expect(store.getState(code)).toMatchObject({ walkOn: null, game: { phase: "faceoff", round: 1 } });
+  });
+
+  it("use each player's choices, and surprise everyone else", () => {
+    const { store, advance, code, ann, walkOn } = lobby();
+    expect(store.setWalkOn(code, ann, "  The  Gravy Boss ", "spy").ok).toBe(true);
+    expect(store.setWalkOn(code, ann, "x".repeat(25), "spy").ok).toBe(false);
+    expect(store.getState(code)!.players[0]).toMatchObject({ nickname: "The Gravy Boss", entrance: "spy" });
+    store.hostAction(code, { type: "startWalkOns" });
+    expect(walkOn()!.entrance).toBe("spy");
+    store.setWalkOn(code, ann, "", "disco"); // too late for this entrance
+    expect(walkOn()!.entrance).toBe("spy");
+    advance(walkOn()!.ms);
+    store.runWalkOns();
+    expect(walkOn()!.entrance).toBeTruthy();
+  });
+
+  it("can be skipped one at a time, without a double tap or a late tap skipping two", () => {
+    const { store, advance, code, cy, walkOn } = lobby();
+    store.hostAction(code, { type: "startWalkOns" });
+    const first = walkOn()!.id;
+    store.hostAction(code, { type: "nextWalkOn", id: first });
+    expect(walkOn()!.number).toBe(1); // tapped together with the button before it
+    advance(1000);
+    store.hostAction(code, { type: "nextWalkOn", id: first });
+    store.hostAction(code, { type: "nextWalkOn", id: first });
+    expect(walkOn()).toMatchObject({ playerId: cy, number: 2 });
+  });
+
+  it("can be skipped, stopped or switched off", () => {
+    const { store, advance, code, walkOn } = lobby();
+    store.hostAction(code, { type: "startWalkOns" });
+    store.hostAction(code, { type: "startGame" }); // an accidental double tap
+    expect(walkOn()).not.toBeNull();
+    store.hostAction(code, { type: "cancelWelcome" });
+    expect(store.getState(code)).toMatchObject({ walkOn: null, game: { phase: "lobby" } });
+
+    store.hostAction(code, { type: "startWalkOns" });
+    advance(2000);
+    store.hostAction(code, { type: "startGame" });
+    expect(store.getState(code)).toMatchObject({ walkOn: null, game: { phase: "faceoff" } });
+
+    store.hostAction(code, { type: "undo" });
+    store.hostAction(code, { type: "setWalkOns", on: false });
+    store.hostAction(code, { type: "playWelcome" });
+    advance(WELCOME_MS);
+    store.finishWelcomes();
+    expect(store.getState(code)).toMatchObject({ walkOn: null, game: { phase: "faceoff" } });
+  });
+
+  it("can be skipped right after they start by themselves", () => {
+    const { store, advance, code } = lobby();
+    store.hostAction(code, { type: "playWelcome" });
+    advance(WELCOME_MS);
+    store.finishWelcomes();
+    store.hostAction(code, { type: "startGame" });
+    expect(store.getState(code)!.game.phase).toBe("faceoff");
+  });
+
+  it("include someone who picks a team while they're going on", () => {
+    const { store, code, join, walkOn } = lobby();
+    store.hostAction(code, { type: "startWalkOns" });
+    join("Dee", "A");
+    expect(walkOn()!.total).toBe(4);
+  });
+
+  it("let the host take back a nickname, and lock once the game starts", () => {
+    const { store, code, ann } = lobby();
+    store.setWalkOn(code, ann, "Rude Name", "rock");
+    store.hostAction(code, { type: "clearNickname", playerId: ann });
+    expect(store.getState(code)!.players[0]).toMatchObject({ nickname: null, entrance: "rock" });
+    store.hostAction(code, { type: "startGame" });
+    expect(store.setWalkOn(code, ann, "Ann the Late", null).ok).toBe(false);
   });
 });
 

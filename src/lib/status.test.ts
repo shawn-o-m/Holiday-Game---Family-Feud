@@ -11,6 +11,8 @@ function room(overrides: Partial<RoomState["game"]>): RoomState {
     voice: true,
     welcomePlayedMs: null,
     welcomeSound: null,
+    walkOns: true,
+    walkOn: null,
     tv: { boards: 1, soundOn: 1 },
     auto: { mode: "off", phoneAnswers: true, speakerIds: [], answerBy: null, listening: false, heard: null, deciding: null, canUndoCall: false },
     players: [],

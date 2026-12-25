@@ -31,8 +31,10 @@ import type {
   Result,
   RoomState,
   TeamId,
+  WalkOn,
 } from "./protocol";
 import { QUESTION_BANK, type Question } from "./questions";
+import { cleanNickname, ENTRANCE_IDS, MAX_NICKNAME_LENGTH, walkOnMs, walkOnOrder, type EntranceId } from "./walkOn";
 
 export const MAX_PLAYERS = 16;
 export const MAX_NAME_LENGTH = 16;
@@ -44,6 +46,8 @@ export const UNDO_LIMIT = 100;
 export const WELCOME_MS = 42_900;
 /** A quick second tap on "Start the game" must not skip the welcome. */
 const DOUBLE_TAP_MS = 1500;
+/** Tapping "Next player" twice by accident must not skip two people. */
+const NEXT_WALK_ON_MS = 500;
 /** After the final scores, how long selfies wait for a Fast Round before they're deleted. */
 export const PHOTO_GRACE_MS = 5 * 60 * 1000;
 
@@ -64,6 +68,14 @@ interface Room {
   welcomeStartedAt: number | null;
   /** What the TV last said about playing it. */
   welcomeSound: RoomState["welcomeSound"];
+  /** When the host last tapped a button that starts the opening (ms). */
+  openedAt: number;
+  /** Does everyone get a walk-on before round 1? */
+  walkOns: boolean;
+  /** The walk-ons going on now, or null. */
+  walkOn: WalkOnShow | null;
+  /** Counts up with every entrance. */
+  walkOnCount: number;
   teams: Record<TeamId, { name: string }>;
   players: Player[];
   /**
@@ -80,6 +92,18 @@ interface Room {
   history: GameState[];
   lastActivity: number;
   auto: AutoHost;
+}
+
+/** Players walking on one by one. */
+interface WalkOnShow {
+  id: number;
+  /** Player ids, in order. Latecomers are added at the end. */
+  order: string[];
+  index: number;
+  /** For whoever is on now. Kept here so it can't change halfway through. */
+  entrance: EntranceId;
+  startedAt: number;
+  ms: number;
 }
 
 /** What the server remembers about phone answers and the automatic host (see autopilot.ts). */
@@ -143,6 +167,10 @@ export class RoomStore {
       voice: true,
       welcomeStartedAt: null,
       welcomeSound: null,
+      openedAt: 0,
+      walkOns: true,
+      walkOn: null,
+      walkOnCount: 0,
       teams: { A: { name: "Team Tinsel" }, B: { name: "Team Snowflake" } },
       players: [],
       photos: new Map(),
@@ -219,6 +247,8 @@ export class RoomStore {
       name,
       team: null,
       connected: true,
+      nickname: null,
+      entrance: null,
     };
     room.players.push(player);
     this.touch(room);
@@ -232,6 +262,31 @@ export class RoomStore {
     // Late arrivals can still pick a team mid-game; switching is locked once it starts.
     if (room.game.phase !== "lobby" && player.team) return fail("Teams are locked once the game starts.");
     player.team = team;
+    // Just in time: they get an entrance too.
+    if (room.walkOn && !room.walkOn.order.includes(playerId)) room.walkOn.order.push(playerId);
+    this.touch(room);
+    return ok(null);
+  }
+
+  /** Saves how a player walks on. An empty nickname means none, and a null entrance means "surprise me". */
+  setWalkOn(code: string, playerId: string, rawNickname: string, entrance: EntranceId | null): Result<null> {
+    const room = this.rooms.get(code);
+    const player = room?.players.find((p) => p.id === playerId);
+    if (!room || !player) return fail("You're not in this room.");
+    if (room.game.phase !== "lobby") return fail("The game has already started.");
+    const nickname = cleanNickname(rawNickname);
+    if (nickname === undefined) return fail(`Keep your nickname to ${MAX_NICKNAME_LENGTH} characters.`);
+    player.nickname = nickname;
+    player.entrance = entrance;
+    this.touch(room);
+    return ok(null);
+  }
+
+  private clearNickname(code: string, playerId: string): Result<null> {
+    const room = this.rooms.get(code);
+    const player = room?.players.find((p) => p.id === playerId);
+    if (!room || !player) return fail("That player isn't in this room.");
+    player.nickname = null;
     this.touch(room);
     return ok(null);
   }
@@ -304,6 +359,10 @@ export class RoomStore {
     if (action.type === "reveal" || action.type === "strike") return this.hostCall(code, action);
     if (action.type === "playWelcome") return this.playWelcome(code);
     if (action.type === "cancelWelcome") return this.cancelWelcome(code);
+    if (action.type === "startWalkOns") return this.startWalkOns(code);
+    if (action.type === "nextWalkOn") return this.nextWalkOn(code, action.id);
+    if (action.type === "setWalkOns") return this.setWalkOns(code, action.on);
+    if (action.type === "clearNickname") return this.clearNickname(code, action.playerId);
     if (action.type === "startGame") return this.startGame(code);
     if (action.type === "hostBuzz") return this.hostBuzz(code, action.team);
     if (action.type === "fastStartClock") return this.updateGame(code, { type: "fastStartClock", now: this.now() });
@@ -314,7 +373,8 @@ export class RoomStore {
     const room = this.rooms.get(code);
     if (!room) return fail("That room doesn't exist anymore.");
     if (room.game.phase !== "lobby") return fail("The game has already started.");
-    if (room.welcomeStartedAt === null) {
+    if (room.welcomeStartedAt === null && !room.walkOn) {
+      room.openedAt = this.now();
       room.welcomeStartedAt = this.now();
       room.welcomeSound = null;
     }
@@ -333,26 +393,93 @@ export class RoomStore {
     const room = this.rooms.get(code);
     if (!room) return fail("That room doesn't exist anymore.");
     room.welcomeStartedAt = null;
+    room.walkOn = null;
     this.touch(room);
     return ok(null);
   }
 
-  /** Starts round 1 right away, skipping the rest of the welcome if it's playing. */
+  private setWalkOns(code: string, on: boolean): Result<null> {
+    const room = this.rooms.get(code);
+    if (!room) return fail("That room doesn't exist anymore.");
+    room.walkOns = on;
+    this.touch(room);
+    return ok(null);
+  }
+
+  /** Brings players on one by one, instead of the rest of the welcome if it's playing. */
+  private startWalkOns(code: string): Result<null> {
+    const room = this.rooms.get(code);
+    if (!room) return fail("That room doesn't exist anymore.");
+    if (room.game.phase !== "lobby") return fail("The game has already started.");
+    if (room.walkOn) return ok(null); // a second tap
+    const order = walkOnOrder(room.players);
+    if (!order.length) return fail("Nobody has picked a team yet.");
+    if (room.welcomeStartedAt === null) room.openedAt = this.now();
+    room.welcomeStartedAt = null;
+    this.bringOn(room, order, 0);
+    this.touch(room);
+    return ok(null);
+  }
+
+  private bringOn(room: Room, order: string[], index: number): void {
+    const player = room.players.find((p) => p.id === order[index]);
+    room.walkOn = {
+      id: ++room.walkOnCount,
+      order,
+      index,
+      // Whoever didn't pick a style still gets one, different from their neighbors'.
+      entrance: player?.entrance ?? ENTRANCE_IDS[index % ENTRANCE_IDS.length],
+      startedAt: this.now(),
+      ms: walkOnMs(order.length),
+    };
+  }
+
+  /** The next player walks on, or round 1 starts after the last one. */
+  private advanceWalkOn(room: Room): Result<null> {
+    const { order, index } = room.walkOn!;
+    if (index + 1 < order.length) {
+      this.bringOn(room, order, index + 1);
+      this.touch(room);
+      return ok(null);
+    }
+    room.walkOn = null;
+    return this.updateGame(room.code, { type: "startGame" });
+  }
+
+  private nextWalkOn(code: string, id: number): Result<null> {
+    const room = this.rooms.get(code);
+    if (!room) return fail("That room doesn't exist anymore.");
+    if (room.walkOn?.id !== id || this.now() - room.walkOn.startedAt < NEXT_WALK_ON_MS) return ok(null);
+    return this.advanceWalkOn(room);
+  }
+
+  /** Moves the walk-ons along in every room where it's time. Returns their codes. */
+  runWalkOns(): string[] {
+    const due = [...this.rooms.values()].filter(({ walkOn }) => walkOn && this.now() - walkOn.startedAt >= walkOn.ms);
+    due.forEach((room) => this.advanceWalkOn(room));
+    return due.map((room) => room.code);
+  }
+
+  /** Starts round 1 right away, skipping the rest of the welcome or the walk-ons. */
   private startGame(code: string): Result<null> {
     const room = this.rooms.get(code);
-    const startedAt = room?.welcomeStartedAt ?? null;
-    if (startedAt !== null && this.now() - startedAt < DOUBLE_TAP_MS) return ok(null);
+    const opening = room && (room.welcomeStartedAt !== null || room.walkOn !== null);
+    if (opening && this.now() - room.openedAt < DOUBLE_TAP_MS) return ok(null);
     const result = this.updateGame(code, { type: "startGame" });
-    if (result.ok && room) room.welcomeStartedAt = null;
+    if (result.ok && room) {
+      room.welcomeStartedAt = null;
+      room.walkOn = null;
+    }
     return result;
   }
 
-  /** Starts round 1 in every room whose welcome has finished. Returns their codes. */
+  /** Starts the walk-ons (or round 1) in every room whose welcome has finished. Returns their codes. */
   finishWelcomes(): string[] {
     const started: string[] = [];
     for (const room of this.rooms.values()) {
       if (room.welcomeStartedAt === null || this.now() - room.welcomeStartedAt < WELCOME_MS) continue;
-      if (this.startGame(room.code).ok) started.push(room.code);
+      const next = room.walkOns && walkOnOrder(room.players).length ? this.startWalkOns(room.code) : this.startGame(room.code);
+      if (next.ok) started.push(room.code);
       else room.welcomeStartedAt = null;
     }
     return started;
@@ -580,6 +707,7 @@ export class RoomStore {
     room.game = previous;
     this.trackGameOver(room);
     room.welcomeStartedAt = null;
+    room.walkOn = null;
     room.auto.turnAt = this.now();
     this.touch(room);
     return ok(null);
@@ -693,16 +821,37 @@ export class RoomStore {
       voice: room.voice,
       welcomePlayedMs: room.welcomeStartedAt === null ? null : this.now() - room.welcomeStartedAt,
       welcomeSound: room.welcomeStartedAt === null ? null : room.welcomeSound,
+      walkOns: room.walkOns,
+      walkOn: this.publicWalkOn(room),
       tv: { boards: room.boards.size, soundOn: [...room.boards.values()].filter(Boolean).length },
-      players: room.players.map(({ id, name, team, connected }) => ({
+      players: room.players.map(({ id, name, team, connected, nickname, entrance }) => ({
         id,
         name,
         team,
         connected,
         photo: room.photos.get(id)?.version ?? null,
+        nickname,
+        entrance,
       })),
       auto: this.publicAuto(room, game),
       game,
+    };
+  }
+
+  private publicWalkOn(room: Room): WalkOn | null {
+    if (!room.walkOn) return null;
+    const { id, order, index, entrance, ms, startedAt } = room.walkOn;
+    const teamOf = (playerId: string) => room.players.find((p) => p.id === playerId)?.team;
+    return {
+      id,
+      playerId: order[index],
+      nextPlayerId: order[index + 1] ?? null,
+      entrance,
+      number: index + 1,
+      total: order.length,
+      firstOfTeam: !order.slice(0, index).some((earlier) => teamOf(earlier) === teamOf(order[index])),
+      ms,
+      playedMs: this.now() - startedAt,
     };
   }
 
@@ -724,7 +873,7 @@ export class RoomStore {
   }
 }
 
-type RosterPlayer = Omit<PublicPlayer, "photo">;
+type RosterPlayer = Pick<PublicPlayer, "id" | "name" | "team">;
 
 /** The player whose answer the host is waiting for, or null if nobody in particular is up. */
 function whoAnswers(game: GameState, players: RosterPlayer[]): { id: string; team: TeamId } | null {

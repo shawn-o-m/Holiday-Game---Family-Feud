@@ -19,6 +19,8 @@
 import { preferPlayback } from "./audioSession";
 import { micGain } from "./micSignal";
 import { unlockSpeech } from "./voice";
+import type { EntranceId } from "./walkOn";
+import { TUNE_EIGHTHS, TUNES, tuneSeconds } from "./walkOnTunes";
 
 type Wave = OscillatorType;
 
@@ -361,7 +363,7 @@ function bell(midi: number, start = 0, volume = 0.3) {
 // ---------- crowd ----------
 
 /** Applause: many tiny claps, thick at first and then thinning out. */
-export function playApplause(seconds = 2.5, intensity = 1) {
+export function playApplause(seconds = 2.5, intensity = 1, { start = 0, output }: { start?: number; output?: AudioNode } = {}) {
   const c = ready();
   if (!c) return;
   const claps = Math.round(90 * seconds * intensity);
@@ -370,7 +372,8 @@ export function playApplause(seconds = 2.5, intensity = 1) {
     const at = seconds * Math.random() ** 1.6;
     const fade = 1 - at / seconds;
     noiseHit({
-      start: at,
+      start: start + at,
+      output,
       duration: 0.02 + Math.random() * 0.03,
       volume: (0.09 + Math.random() * 0.12) * fade * intensity,
       type: "bandpass",
@@ -380,7 +383,7 @@ export function playApplause(seconds = 2.5, intensity = 1) {
     });
   }
   // A soft "room" wash underneath.
-  noiseHit({ duration: seconds, volume: 0.06 * intensity, type: "bandpass", freq: 1400, q: 0.4 });
+  noiseHit({ start, output, duration: seconds, volume: 0.06 * intensity, type: "bandpass", freq: 1400, q: 0.4 });
 }
 
 /** The crowd's "ooooh" when things go wrong. */
@@ -534,9 +537,12 @@ const MUSIC_VOLUME = 1.2;
 
 export type MusicKind = "theme" | "intro" | "winner" | "clock";
 
-let music: { kind: MusicKind | "hostIntro"; gain: GainNode; timer?: ReturnType<typeof setTimeout>; stop?: () => void } | null = null;
+let music: { kind: MusicKind | OneOff; gain: GainNode; timer?: ReturnType<typeof setTimeout>; stop?: () => void } | null = null;
 
-export function currentMusic(): MusicKind | "hostIntro" | null {
+/** Pieces that play once: the host's recorded welcome and the walk-on tunes. */
+type OneOff = "hostIntro" | "walkOn";
+
+export function currentMusic(): MusicKind | OneOff | null {
   return music?.kind ?? null;
 }
 
@@ -824,6 +830,104 @@ function scheduleThemeLoop(out: GainNode, startIn: number, first: boolean, from 
     hat(at(e), e % 2 ? 0.035 : 0.055, out);
   }
   if (first) crash(at(from), 0.1, out);
+}
+
+/** A crunchy electric guitar: a power chord, pushed until it distorts. */
+function guitar(midi: number, { start = 0, duration, volume = 0.1, output }: NoteOptions) {
+  const c = ready();
+  if (!c) return;
+  const t0 = c.currentTime + start;
+  const crunch = c.createWaveShaper();
+  // Squashes the tops of the wave, like an amplifier turned up too far.
+  crunch.curve = Float32Array.from({ length: 257 }, (_, i) => Math.tanh((i / 128 - 1) * 6));
+  const cabinet = c.createBiquadFilter();
+  cabinet.type = "lowpass";
+  cabinet.frequency.value = 3200;
+  const gain = c.createGain();
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(volume, t0 + 0.008);
+  gain.gain.setTargetAtTime(0.0001, t0 + duration * 0.7, 0.05);
+  crunch.connect(cabinet).connect(gain).connect(output ?? master!);
+  for (const [note, level] of [[midi, 0.4], [midi + 7, 0.3], [midi + 12, 0.25]]) {
+    const osc = c.createOscillator();
+    const amount = c.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.value = noteToHz(note);
+    amount.gain.value = level;
+    osc.connect(amount).connect(crunch);
+    osc.start(t0);
+    osc.stop(t0 + duration + 0.4);
+  }
+}
+
+/**
+ * A player's walk-on tune, with the crowd clapping them in and out. It stops
+ * whatever music was playing. `seconds` is how long they're on.
+ */
+export function playWalkOn(entrance: EntranceId, seconds = 4.5) {
+  const c = ready();
+  if (!c || !musicBus) return;
+  stopMusic();
+  const out = c.createGain();
+  out.gain.value = MUSIC_VOLUME;
+  out.connect(musicBus);
+  const me = { kind: "walkOn" as const, gain: out, timer: setTimeout(() => music === me && stopMusic(), seconds * 1000 + 500) };
+  music = me;
+
+  const tune = TUNES[entrance];
+  const eighth = tuneSeconds(tune) / TUNE_EIGHTHS;
+  const at = (eighths: number) => 0.05 + eighths * eighth;
+  let offset = 0;
+  for (const [midi, beats] of tune.melody) {
+    const start = at(offset);
+    const duration = beats * eighth * 0.88;
+    offset += beats;
+    if (midi === 0) continue;
+    const note = { start, duration, output: out };
+    switch (tune.lead) {
+      case "brass":
+        brass(midi, { ...note, volume: 0.17 });
+        brass(midi - 12, { ...note, volume: 0.08 });
+        break;
+      case "guitar":
+        guitar(midi, { ...note, volume: 0.15 });
+        break;
+      case "bells":
+        tone({ freq: noteToHz(midi), wave: "sine", ...note, duration: 0.6, volume: 0.22 });
+        tone({ freq: noteToHz(midi) * 2.76, wave: "sine", ...note, duration: 0.2, volume: 0.05 });
+        break;
+      case "pluck":
+        tone({ freq: noteToHz(midi), wave: "triangle", ...note, duration: 0.35, volume: 0.32 });
+        tone({ freq: noteToHz(midi + 12), wave: "sine", ...note, duration: 0.2, volume: 0.12 });
+        break;
+      case "synth":
+        tone({ freq: noteToHz(midi), wave: "sawtooth", ...note, volume: 0.17 });
+        tone({ freq: noteToHz(midi) * 1.006, wave: "square", ...note, volume: 0.1 });
+        break;
+      case "tuba":
+        brass(midi, { ...note, volume: 0.17 });
+        break;
+    }
+  }
+  tune.chords.forEach((chord, half) => {
+    // Bass on the beat, the chord right after it. The guitar's own low notes are enough.
+    if (tune.lead !== "tuba") bass(chord[0] - 12, { start: at(half * 4), duration: eighth * 3, volume: 0.28, output: out });
+    if (tune.lead === "guitar") return;
+    for (const beat of [1, 3]) stab(chord, { start: at(half * 4 + beat), duration: eighth * 0.5, volume: 0.07, output: out });
+  });
+  for (let e = 0; e < TUNE_EIGHTHS; e++) {
+    if (tune.kick[e % 8] === "x") kick(at(e), 0.45, out);
+    if (tune.snare[e % 8] === "x") snare(at(e), 0.17, out);
+    if (tune.hat[e % 8] === "x") hat(at(e), 0.055, out);
+  }
+  if (entrance === "silly") {
+    // A slide whistle up, and a "boing" down at the end.
+    tone({ freq: 500, slideTo: 1500, wave: "sine", start: at(6), duration: eighth * 2, volume: 0.12, output: out });
+    tone({ freq: 420, slideTo: 90, wave: "triangle", start: at(14), duration: eighth * 2, volume: 0.15, output: out });
+  }
+  crash(at(0), 0.08, out);
+  playApplause(1.2, 0.5, { output: out });
+  playApplause(1.4, 1.3, { start: seconds - 1.5, output: out });
 }
 
 // The victory song: "Deck the Halls", played as a fast brass-band party tune.

@@ -10,10 +10,17 @@ import { otherTeam } from "@/lib/game";
 import type { RoomState } from "@/lib/protocol";
 import type { Beat } from "@/lib/revealBeat";
 import { fastSeconds } from "@/lib/status";
+import { duckMusic } from "@/lib/sound";
 import { speak, stopSpeaking, voiceLines } from "@/lib/voice";
+import { walkOnLine } from "@/lib/walkOn";
 
 /** How long the TV's round card covers the board, so the question is read after it. */
 const ROUND_CARD_MS = 2400;
+
+/** A walk-on tune gets a moment on its own before the name is called. */
+const WALK_ON_NAME_MS = 700;
+/** About how long calling a name takes. */
+const WALK_ON_NAME_SECONDS = 2.4;
 
 /** After "Survey says!", when the answer has been shown. */
 const AFTER_BEAT_MS = 2600;
@@ -118,6 +125,22 @@ export function useAnnouncer(state: RoomState | null, soundOn: boolean, beat: Be
       later(1800, () => voiceLines.winner(game.winner ? teams[game.winner].name : null));
     }
   }, [event, on, state, beat]);
+
+  // Calls each player's name as they walk on.
+  const walkOnId = state?.walkOn?.id ?? null;
+  useEffect(() => {
+    if (walkOnId === null || !on) return;
+    const call = setTimeout(() => {
+      const line = latest.current && walkOnLine(latest.current);
+      if (!line) return;
+      duckMusic(WALK_ON_NAME_SECONDS);
+      speak(line);
+    }, WALK_ON_NAME_MS);
+    return () => {
+      clearTimeout(call);
+      stopSpeaking();
+    };
+  }, [walkOnId, on]);
 
   // Quiet while a player talks into their phone, so it hears them and not the TV.
   const listening = Boolean(state?.auto.listening);

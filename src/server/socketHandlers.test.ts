@@ -107,6 +107,20 @@ describe("the host's microphone", () => {
 });
 
 describe("room events", () => {
+  it("lets a player set up their walk-on, and tidies up whatever arrives", async () => {
+    const [host, ann] = [newClient(), newClient()];
+    const created = await host.emitWithAck("host:create");
+    if (!created.ok) throw new Error(created.error);
+    await ann.emitWithAck("player:join", { code: created.data.code, name: "Ann" });
+    const saved = nextState(host, (s) => s.players[0]?.nickname === "Turbo");
+    expect(await ann.emitWithAck("player:setWalkOn", { nickname: "Turbo", entrance: "rock" })).toEqual({ ok: true, data: null });
+    expect((await saved).players[0].entrance).toBe("rock");
+    const tampered = nextState(host, (s) => s.players[0]?.nickname === null);
+    ann.emit("player:setWalkOn", { nickname: 5, entrance: "<script>" } as never, () => {});
+    expect((await tampered).players[0].entrance).toBeNull();
+    expect((await host.emitWithAck("player:setWalkOn", { nickname: "Host", entrance: null })).ok).toBe(false);
+  });
+
   it("sends a selfie to the TV and the player's own phone, but not to other phones", async () => {
     const SELFIE = "data:image/jpeg;base64,/9j/4AAQSkZJRg==";
     const host = newClient();

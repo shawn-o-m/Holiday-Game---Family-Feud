@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { FAMILY_INTRO_MS } from "@/lib/opening";
 import type { RoomState, TeamId } from "@/lib/protocol";
-import { FaceoffPhotos, PlayerPhoto, WinnerPhoto } from "./PlayerPhotos";
+import { FaceoffPhotos, PlayerPhoto, PlayerPortrait } from "./PlayerPhotos";
 import { useCountdown } from "./useCountdown";
 
 const CONFETTI_COLORS = ["#f5c542", "#e5484d", "#3e9bff", "#3ecf8e", "#ffffff"];
@@ -102,7 +102,7 @@ function WinningTeam({ state, team }: { state: RoomState; team: TeamId }) {
       {roster.map((p, i) => (
         <li key={p.id} style={{ animationDelay: `${0.8 + i * 0.25}s` }}>
           <span className="winning-face" style={{ animationDelay: `${(i % 2) * -0.33}s` }}>
-            <WinnerPhoto player={p} />
+            <PlayerPortrait player={p} />
           </span>
           {p.name}
         </li>

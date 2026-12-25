@@ -35,19 +35,35 @@ export function hostGuide(state: RoomState, soundHere = false): HostGuide {
       const countA = players.filter((p) => p.team === "A").length;
       const countB = players.filter((p) => p.team === "B").length;
       const canHear = state.tv.soundOn > 0 || soundHere;
+      if (state.walkOn) {
+        const { id, playerId, number, total } = state.walkOn;
+        return {
+          ...base,
+          step: `Walk-ons: ${number} of ${total}`,
+          instruction: `${players.find((p) => p.id === playerId)?.name ?? "A player"} is walking on. ${canHear ? "" : "The TV's sound is off, so call the names yourself. "}Round 1 starts by itself after the last player.`,
+          actions: [
+            { label: number < total ? "Next player" : "Start round 1", action: { type: "nextWalkOn", id } },
+            ...(number < total ? [{ label: "Skip to round 1", action: { type: "startGame" } } as GuideAction] : []),
+            { label: "Stop, not ready yet", action: { type: "cancelWelcome" } },
+          ],
+        };
+      }
+      const walkOnsNext = state.walkOns && countA + countB > 0;
       if (state.welcomePlayedMs !== null) {
+        const next = walkOnsNext ? "The players walk on when it ends." : "Round 1 starts by itself when it ends.";
         return {
           ...base,
           step: "Your welcome is playing",
           instruction:
             state.welcomeSound === "failed"
-              ? "The TV couldn't play your recording. Say hello yourself, then skip to round 1."
+              ? "The TV couldn't play your recording. Say hello yourself, then skip ahead."
               : !canHear
                 ? "The TV's sound is off, so nobody can hear it. Turn it on with the button on the TV screen."
                 : state.welcomeSound === "playing"
-                  ? "Your voice is on the TV now. Round 1 starts by itself when it ends."
-                  : "Round 1 starts by itself when it ends.",
+                  ? `Your voice is on the TV now. ${next}`
+                  : next,
           actions: [
+            ...(walkOnsNext ? [{ label: "Skip to the walk-ons", action: { type: "startWalkOns" } } as GuideAction] : []),
             { label: "Skip to round 1", action: { type: "startGame" } },
             { label: "Stop, not ready yet", action: { type: "cancelWelcome" } },
           ],
@@ -69,7 +85,7 @@ export function hostGuide(state: RoomState, soundHere = false): HostGuide {
         actions: [
           { label: "Start the game", action: { type: "playWelcome" }, primary: ready },
           // Never skip the welcome quietly: the host decides.
-          ...(canHear ? [] : [{ label: "Start without the welcome", action: { type: "startGame" } } as GuideAction]),
+          ...(canHear ? [] : [{ label: "Start without the welcome", action: { type: walkOnsNext ? "startWalkOns" : "startGame" } } as GuideAction]),
         ],
       };
     }
