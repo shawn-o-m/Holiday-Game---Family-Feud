@@ -1,5 +1,5 @@
 // The fun looks players can put on their selfies. All original characters:
-// no real superheroes' names, costumes or logos, because this site is public.
+// no real superheroes' or bands' names, costumes or logos, because this site is public.
 // The drawings for each one are in src/components/LookArt.tsx.
 
 export const LOOK_IDS = [
@@ -12,6 +12,10 @@ export const LOOK_IDS = [
   "blizzard",
   "warrior",
   "star",
+  "idol",
+  "diva",
+  "dancer",
+  "superfan",
   "villain",
   "desert",
   "racer",
@@ -40,6 +44,10 @@ export const LOOKS: Record<LookId, Look> = {
   blizzard: { label: "Snow queen", title: "Lady Blizzard" },
   warrior: { label: "Warrior", title: "Noelle the Brave" },
   star: { label: "Star power", title: "Stella Sparkle" },
+  idol: { label: "K-pop idol", title: "Violet Voltage" },
+  diva: { label: "K-pop star", title: "Sugarplum Encore" },
+  dancer: { label: "K-pop dancer", title: "Midnight Shuffle" },
+  superfan: { label: "K-pop fan", title: "The Front-Row Superfan" },
   villain: { label: "Supervillain", title: "Count Coal" },
   desert: { label: "Desert planet", title: "The Sandstorm Rider" },
   racer: { label: "Racer", title: "Turbo Sleigh" },

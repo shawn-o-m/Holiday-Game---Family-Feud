@@ -9,6 +9,7 @@ import type { LookId } from "@/lib/looks";
 
 const EYE_HOLES = "M29 47a9 6 0 1 0 18 0a9 6 0 1 0 -18 0Z M53 47a9 6 0 1 0 18 0a9 6 0 1 0 -18 0Z";
 const BOLT = "M6 -14 L-8 3 L-1 3 L-6 15 L9 -4 L2 -4 Z";
+const HEART = "M0 10 C-16 -2 -10 -12 -4 -11 C-1 -11 0 -8 0 -6 C0 -8 1 -11 4 -11 C10 -12 16 -2 0 10Z";
 const STAR = "M0 -12 L3.5 -4 L12 -3.5 L5.5 2 L7.5 10.5 L0 6 L-7.5 10.5 L-5.5 2 L-12 -3.5 L-3.5 -4 Z";
 
 /** A spiky comic-book burst behind the photo. */
@@ -20,6 +21,18 @@ function Burst({ color }: { color: string }) {
     return `${(50 + radius * Math.cos(angle)).toFixed(1)},${(50 + radius * Math.sin(angle)).toFixed(1)}`;
   });
   return <polygon points={points.join(" ")} fill={color} />;
+}
+
+/** A concert stage behind the photo: a dark hall with colored spotlights. */
+function Stage({ hall, lights }: { hall: string; lights: [string, string, string] }) {
+  return (
+    <>
+      <circle cx="50" cy="50" r="74" fill={hall} />
+      <path d="M-8 4 L30 124 L-8 96Z M108 4 L70 124 L108 96Z" fill={lights[0]} fillOpacity="0.75" />
+      <path d="M10 -12 L-18 78 L-24 46Z M90 -12 L118 78 L124 46Z" fill={lights[1]} fillOpacity="0.75" />
+      <path d="M36 -23 L64 -23 L88 112 L12 112Z" fill={lights[2]} fillOpacity="0.45" />
+    </>
+  );
 }
 
 /** Draws the left half again, mirrored, for things that match on both sides. */
@@ -202,6 +215,100 @@ const ART: Record<Exclude<LookId, "none">, { back?: ReactNode; front: ReactNode 
         <path d={STAR} transform="translate(22 8) scale(0.9)" fill="#ffe45c" stroke="#b98a00" />
         <circle cx="50" cy="104" r="17" fill="#ff4fb4" stroke="#ffe45c" strokeWidth="4" />
         <path d={STAR} transform="translate(50 104)" fill="#ffe45c" />
+      </>
+    ),
+  },
+  idol: {
+    back: (
+      <>
+        <Stage hall="#2a1158" lights={["#ff5fc4", "#5ad1ff", "#c9a2ff"]} />
+        <path d="M-6 126 C-6 98 12 84 50 84 C88 84 106 98 106 126Z" fill="#f7f3ff" stroke="#8d6bd1" strokeWidth="2" />
+      </>
+    ),
+    front: (
+      <>
+        <path d="M14 52 C-2 18 18 -14 52 -14 C88 -16 104 20 86 52 C86 40 82 32 74 26 C70 34 62 36 56 28 C50 38 38 40 30 28 C22 34 16 42 14 52Z" fill="#9b4dff" stroke="#4d168f" strokeWidth="1.5" strokeLinejoin="round" />
+        <path d="M30 28 C32 14 42 4 56 0 M56 28 C56 18 62 10 72 6" fill="none" stroke="#d9b8ff" strokeWidth="3" strokeLinecap="round" />
+        <path d="M13 50 C10 68 18 78 34 76" fill="none" stroke="#1b1b26" strokeWidth="3.5" strokeLinecap="round" />
+        <rect x="7" y="42" width="11" height="17" rx="5" fill="#1b1b26" />
+        <ellipse cx="36" cy="75" rx="6" ry="4.5" fill="#1b1b26" stroke="#6b6b80" />
+        <path d={STAR} transform="translate(87 60) scale(0.6)" fill="#ffe45c" stroke="#b98a00" />
+        <BothSides>
+          <path d="M50 122 L20 96 L4 104 L2 126 L50 126Z" fill="#f7f3ff" stroke="#8d6bd1" strokeWidth="1.5" />
+          <path d="M10 108 L30 122 M8 116 L20 125" stroke="#ffd23f" strokeWidth="2.5" strokeLinecap="round" />
+        </BothSides>
+      </>
+    ),
+  },
+  diva: {
+    back: (
+      <>
+        <Stage hall="#4a0f4f" lights={["#ffd23f", "#7ff0df", "#ff9be0"]} />
+        <path d="M50 -18 C98 -20 112 20 106 58 C104 84 118 100 110 126 L76 126 L70 88 L30 88 L24 126 L-10 126 C-18 100 -4 84 -6 58 C-12 20 2 -20 50 -18Z" fill="#ff7cc8" stroke="#a82a78" strokeWidth="2" />
+        <path d="M107 72 C106 92 116 104 110 126 L84 126 C82 104 94 90 107 72Z M-7 72 C-6 92 -16 104 -10 126 L16 126 C18 104 6 90 -7 72Z" fill="#7ff0df" />
+      </>
+    ),
+    front: (
+      <>
+        <path d="M8 58 C-4 14 18 -16 50 -16 C82 -16 104 14 92 58 C88 48 84 40 80 34 C62 36 38 36 20 34 C16 40 12 48 8 58Z" fill="#ff7cc8" stroke="#a82a78" strokeWidth="1.5" />
+        <path d="M30 33 C30 22 32 12 38 2 M50 34 L50 0 M70 33 C70 22 68 12 62 2" fill="none" stroke="#ffc4e8" strokeWidth="3" strokeLinecap="round" />
+        <BothSides>
+          <circle cx="8" cy="-8" r="16" fill="#ff7cc8" stroke="#a82a78" strokeWidth="1.5" />
+          <path d="M0 -10 C4 -18 14 -18 16 -8" fill="none" stroke="#ffc4e8" strokeWidth="3" strokeLinecap="round" />
+          <path d={HEART} transform="translate(24 64) scale(0.45)" fill="#ff2d8a" />
+          <path d={STAR} transform="translate(13 72) scale(0.7)" fill="#ffe45c" stroke="#b98a00" />
+        </BothSides>
+      </>
+    ),
+  },
+  dancer: {
+    back: (
+      <>
+        <Stage hall="#101436" lights={["#7b5cff", "#ff5fc4", "#5ad1ff"]} />
+        <path d="M-8 126 C-8 98 12 84 50 84 C88 84 108 98 108 126Z" fill="#16161f" stroke="#c0c6d8" strokeWidth="2" />
+      </>
+    ),
+    front: (
+      <>
+        <BothSides>
+          <path d="M16 26 C8 36 8 50 13 60 L18 48 L22 56 L26 34Z" fill="#dfe6f5" stroke="#8792ab" strokeWidth="1.5" strokeLinejoin="round" />
+        </BothSides>
+        <path d="M20 22 C18 -4 28 -18 50 -18 C72 -18 82 -4 80 22Z" fill="#16161f" stroke="#5a5f78" strokeWidth="1.5" />
+        <path d="M20 12 C40 18 60 18 80 12 L80 22 L20 22Z" fill="#9b4dff" />
+        <path d="M50 16 C78 16 100 24 106 36 C84 28 66 28 50 28 C34 28 16 28 -6 36 C0 24 22 16 50 16Z" fill="#16161f" stroke="#5a5f78" strokeWidth="1.5" />
+        <BothSides>
+          <path d="M48 42 L23 40 C22 56 28 60 36 60 C44 60 47 54 48 42Z" fill="#3b2a78" stroke="#c0c6d8" strokeWidth="2" />
+          <path d="M28 46 L38 45" stroke="#ff9be0" strokeWidth="3" strokeLinecap="round" />
+          <path d="M22 44 L12 42" stroke="#c0c6d8" strokeWidth="2.5" />
+        </BothSides>
+        <path d="M18 92 C34 106 66 106 82 92" fill="none" stroke="#c0c6d8" strokeWidth="4" strokeDasharray="5 2.5" />
+        <path d={BOLT} transform="translate(50 111) scale(0.7)" fill="#ffd23f" />
+      </>
+    ),
+  },
+  superfan: {
+    back: (
+      <>
+        <Stage hall="#3a1470" lights={["#c9a2ff", "#ff9be0", "#9b4dff"]} />
+        {[[-10, 30], [112, 40], [22, -12], [80, -14]].map(([x, y]) => (
+          <path key={`${x},${y}`} d={HEART} transform={`translate(${x} ${y}) scale(0.6)`} fill="#ff8ad8" />
+        ))}
+      </>
+    ),
+    front: (
+      <>
+        <path d="M15 32 C30 10 70 10 85 32" fill="none" stroke="#7b2cbf" strokeWidth="6" strokeLinecap="round" />
+        <BothSides>
+          <path d="M28 18 L22 2" stroke="#7b2cbf" strokeWidth="3.5" />
+          <path d={HEART} transform="translate(20 -8) rotate(-14) scale(1.1)" fill="#c44bff" stroke="#6a1b9a" strokeWidth="1.5" />
+          <g transform="translate(-4 98) rotate(-14)">
+            <rect x="-5" y="-6" width="10" height="34" rx="4" fill="#f7f3ff" stroke="#8d6bd1" strokeWidth="1.5" />
+            <rect x="-5" y="4" width="10" height="5" fill="#9b4dff" />
+            <path d={STAR} transform="translate(0 -20) scale(1.5)" fill="#ffe45c" fillOpacity="0.35" />
+            <path d={STAR} transform="translate(0 -20) scale(1.15)" fill="#ffe45c" stroke="#b98a00" />
+          </g>
+          <path d={HEART} transform="translate(27 65) scale(0.4)" fill="#c44bff" />
+        </BothSides>
       </>
     ),
   },
