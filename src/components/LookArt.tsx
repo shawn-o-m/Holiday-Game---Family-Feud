@@ -312,6 +312,84 @@ const ART: Record<Exclude<LookId, "none">, { back?: ReactNode; front: ReactNode 
       </>
     ),
   },
+  disco: {
+    back: (
+      <>
+        <circle cx="50" cy="50" r="74" fill="#ffb8a8" />
+        <path d="M-20 26 A74 74 0 0 1 120 26Z" fill="#c9a8ff" />
+        <path d="M-24 50 A74 74 0 0 1 -20 26 L120 26 A74 74 0 0 1 124 50Z" fill="#ffa8d8" />
+        <path d="M-18 80 L118 80 A74 74 0 0 1 -18 80Z" fill="#8fe3e8" />
+        <path d="M-4 126 C-4 100 14 86 50 86 C86 86 104 100 104 126Z" fill="#fff3b8" stroke="#d9a93f" strokeWidth="2" />
+        <BothSides>
+          <path d="M10 -28 L10 -8" stroke="#7a86a8" strokeWidth="2" />
+          <circle cx="4" cy="4" r="15" fill="#dfe8ff" stroke="#7a86a8" strokeWidth="1.5" />
+          <path d="M-11 4 L19 4 M-8 -4 L16 -4 M-8 12 L16 12 M4 -11 L4 19 M-4 -9 C-8 0 -8 8 -4 17 M12 -9 C16 0 16 8 12 17" fill="none" stroke="#7a86a8" strokeWidth="1.2" />
+        </BothSides>
+      </>
+    ),
+    front: (
+      <>
+        <path d="M12 46 C2 34 4 16 14 10 C14 -6 30 -16 40 -12 C48 -22 66 -20 70 -10 C84 -10 92 4 88 14 C98 22 96 38 88 46 C86 38 84 32 80 28 C62 20 38 20 20 28 C16 32 14 38 12 46Z" fill="#b8743a" stroke="#6b3d16" strokeWidth="1.5" />
+        <path d="M13 27 C34 12 66 12 87 27 L85 18 C64 4 36 4 15 18Z" fill="#7fd0ff" stroke="#3c86b5" strokeWidth="1.5" />
+        <BothSides>
+          <path d={HEART} transform="translate(36 48) scale(1.25)" fill="#ff7cc8" fillOpacity="0.55" stroke="#ff4fa8" strokeWidth="2.5" />
+        </BothSides>
+        <path d="M46 44 L54 44" stroke="#ff4fa8" strokeWidth="3" />
+        <path d="M34 92 L50 106 L66 92 L74 100 L58 122 L50 110 L42 122 L26 100Z" fill="#ff9bd0" stroke="#c2528f" strokeWidth="1.5" strokeLinejoin="round" />
+      </>
+    ),
+  },
+  poet: {
+    back: (
+      <>
+        <rect x="-22" y="-22" width="144" height="146" rx="3" fill="#c99a4a" stroke="#7d5a20" strokeWidth="2" />
+        <rect x="-13" y="-13" width="126" height="128" fill="#16265e" />
+        <circle cx="96" cy="4" r="9" fill="#f4efd8" />
+        <path d="M-13 82 C14 62 34 74 54 82 C78 66 96 68 113 78 L113 115 L-13 115Z" fill="#2d4fa8" />
+        <path d="M-13 98 C20 84 60 104 113 92 L113 115 L-13 115Z" fill="#6f9bea" />
+      </>
+    ),
+    front: (
+      <>
+        <path d="M14 28 C32 12 68 12 86 28" fill="none" stroke="#3f7d4c" strokeWidth="6" strokeLinecap="round" />
+        {[[14, 28, 8, "#5b8def"], [31, 18, 9, "#f4f1ff"], [50, 13, 11, "#3d5fd0"], [69, 18, 9, "#f4f1ff"], [86, 28, 8, "#5b8def"], [8, 104, 10, "#f4f1ff"], [92, 104, 10, "#3d5fd0"], [27, 114, 8, "#5b8def"], [73, 114, 8, "#f4f1ff"]].map(([x, y, size, color]) => (
+          <g key={`${x},${y}`} transform={`translate(${x} ${y}) scale(${Number(size) / 10})`}>
+            {[0, 72, 144, 216, 288].map((turn) => (
+              <ellipse key={turn} cy="-7" rx="4.5" ry="6.5" transform={`rotate(${turn})`} fill={String(color)} stroke="#1c2f7a" strokeWidth="0.8" />
+            ))}
+            <circle r="3.5" fill="#ffd23f" />
+          </g>
+        ))}
+        <BothSides>
+          <circle cx="37" cy="47" r="12" fill="#fff" fillOpacity="0.12" stroke="#c99a4a" strokeWidth="2.5" />
+          <path d="M25 45 L14 42" stroke="#c99a4a" strokeWidth="2.5" />
+        </BothSides>
+        <path d="M48 46 C49 44 51 44 52 46" fill="none" stroke="#c99a4a" strokeWidth="2.5" />
+      </>
+    ),
+  },
+  angel: {
+    back: (
+      <>
+        <circle cx="50" cy="50" r="70" fill="#7a0f1e" />
+        <circle cx="50" cy="50" r="58" fill="#c21f33" />
+        <BothSides>
+          <path d="M40 112 C10 118 -8 112 -14 102 L-4 100 C-18 96 -24 86 -26 76 L-13 78 C-24 66 -28 52 -28 40 L-14 46 C-22 28 -26 4 -20 -22 C-6 6 14 18 40 34Z" fill="#17141c" stroke="#6d6678" strokeWidth="1.5" strokeLinejoin="round" />
+          <path d="M-16 -4 C-6 20 6 34 20 44 M-16 48 C-8 60 2 66 14 70 M-10 82 C-2 88 8 90 18 90" fill="none" stroke="#4b4555" strokeWidth="2.5" strokeLinecap="round" />
+        </BothSides>
+      </>
+    ),
+    front: (
+      <>
+        <path d="M22 -10 C30 -24 58 -26 74 -16 M80 -8 C76 4 40 6 24 -2" fill="none" stroke="#f0d68a" strokeWidth="5" strokeLinecap="round" />
+        <path d="M14 50 C6 16 26 0 50 2 C76 -2 94 16 86 50 C84 40 80 34 76 30 C68 36 58 34 52 22 C44 36 28 34 24 32 C18 38 16 44 14 50Z" fill="#17141c" stroke="#6d6678" strokeWidth="1.5" strokeLinejoin="round" />
+        <path d="M34 26 C34 18 40 12 46 10 M64 26 C64 18 62 14 58 11" fill="none" stroke="#6d6678" strokeWidth="2.5" strokeLinecap="round" />
+        <path d="M37 56 L34 61 C32 66 42 66 40 61Z M37 69 L35.5 72 C34.5 75.5 39.5 75.5 38.5 72Z" fill="#dff1ff" stroke="#8fb6d6" />
+        <path d="M22 94 C38 106 62 106 78 94" fill="none" stroke="#c0c6d8" strokeWidth="2.5" />
+        <path d="M50 102 L56 110 L50 120 L44 110Z" fill="#c21f33" stroke="#f0d68a" strokeWidth="2" />
+      </>
+    ),
+  },
   villain: {
     back: (
       <>
