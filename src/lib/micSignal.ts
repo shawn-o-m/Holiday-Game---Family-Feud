@@ -16,6 +16,8 @@ export type MicSignal =
   | { kind: "ice"; candidate: string; mid: string | null; line: number | null }
   /** Host to TV: how loud to play it (see MIC_VOLUME). */
   | { kind: "volume"; level: number }
+  /** TV to host: your voice is really coming out of here (sent once). */
+  | { kind: "heard" }
   /** Host to TVs: the microphone is off. */
   | { kind: "bye" };
 
@@ -37,6 +39,7 @@ export function parseMicSignal(input: unknown): MicSignal | null {
   switch (raw.kind) {
     case "hello":
     case "ready":
+    case "heard":
     case "bye":
       return { kind: raw.kind };
     case "offer":

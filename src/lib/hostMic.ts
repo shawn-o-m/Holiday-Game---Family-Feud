@@ -18,6 +18,8 @@ export type MicProblem =
 
 export interface MicStatus {
   phase: "off" | "asking" | "connecting" | "live";
+  /** A TV has confirmed that the voice comes out of it. */
+  heard: boolean;
   /** On, but the phone is holding the sound back for now (a call, or another app on screen). */
   held: boolean;
   volume: number;
@@ -37,7 +39,7 @@ export const CONNECT_LIMIT_MS = 12_000;
 const VOICE: MediaTrackConstraints = { echoCancellation: false, noiseSuppression: true, autoGainControl: false };
 
 export class HostMic {
-  private status: MicStatus = { phase: "off", held: false, volume: MIC_VOLUME.start, problem: null };
+  private status: MicStatus = { phase: "off", heard: false, held: false, volume: MIC_VOLUME.start, problem: null };
   private listeners = new Set<() => void>();
   private stream: MediaStream | null = null;
   private peers = new Map<string, MicPeer>();
@@ -128,7 +130,7 @@ export class HostMic {
 
   /** Asks which TVs are there, and gives them a while to get connected. */
   private callTvs() {
-    this.set({ phase: "connecting" });
+    this.set({ phase: "connecting", heard: false });
     this.send(null, { kind: "hello" });
     clearTimeout(this.limit);
     this.limit = setTimeout(() => this.stop(this.peers.size ? "noConnection" : "noTv"), CONNECT_LIMIT_MS);
@@ -137,6 +139,7 @@ export class HostMic {
   private onSignal = ({ from, signal }: { from: string; signal: MicSignal }) => {
     if (!this.stream) return;
     if (signal.kind === "ready") this.addTv(from, this.stream);
+    else if (signal.kind === "heard") this.set({ heard: this.peers.has(from) || this.status.heard });
     else this.peers.get(from)?.receive(signal);
   };
 

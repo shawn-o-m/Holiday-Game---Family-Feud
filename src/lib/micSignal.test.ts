@@ -4,6 +4,7 @@ import { MIC_VOLUME, micGain, parseMicSignal } from "./micSignal";
 describe("parseMicSignal", () => {
   it("keeps only the fields it knows", () => {
     expect(parseMicSignal({ kind: "hello", extra: 1 })).toEqual({ kind: "hello" });
+    expect(parseMicSignal({ kind: "heard" })).toEqual({ kind: "heard" });
     expect(parseMicSignal({ kind: "offer", sdp: "v=0", extra: 1 })).toEqual({ kind: "offer", sdp: "v=0" });
     expect(parseMicSignal({ kind: "ice", candidate: "c", mid: "0", line: 0 })).toEqual({ kind: "ice", candidate: "c", mid: "0", line: 0 });
     expect(parseMicSignal({ kind: "ice", candidate: "c", mid: 5, line: "x" })).toEqual({ kind: "ice", candidate: "c", mid: null, line: null });

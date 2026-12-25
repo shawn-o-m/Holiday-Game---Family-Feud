@@ -609,11 +609,15 @@ export function playMusic(kind: MusicKind, options: { endsAt?: number } = {}) {
 export interface HostVoice {
   /** The host's volume (see MIC_VOLUME), or 0 for silence. */
   setLevel(level: number): void;
+  /** Is sound really coming through right now? (Being connected doesn't prove it.) */
+  isAudible(): boolean;
   stop(): void;
 }
 
 /** How loud the music is while the host talks. */
 const MUSIC_UNDER_VOICE = 0.25;
+/** Louder than the hiss of a quiet room, quieter than talking. */
+const AUDIBLE = 0.03;
 
 /** Plays the host's voice, with the music turned down under it. Null if the sound isn't on. */
 export function playHostVoice(stream: MediaStream): HostVoice | null {
@@ -643,7 +647,16 @@ export function playHostVoice(stream: MediaStream): HostVoice | null {
   // Straight to the output: studio echo would make the words harder to follow.
   source.connect(rumble).connect(volume).connect(ceiling).connect(output);
 
+  const meter = c.createAnalyser();
+  volume.connect(meter);
+  const samples = new Float32Array(meter.fftSize);
+
   return {
+    isAudible() {
+      if (c.state !== "running") return false;
+      meter.getFloatTimeDomainData(samples);
+      return samples.some((sample) => Math.abs(sample) > AUDIBLE);
+    },
     setLevel(level) {
       volume.gain.setTargetAtTime(level === 0 ? 0 : micGain(level), c.currentTime, 0.03);
       bus.setTargetAtTime(level === 0 ? 1 : MUSIC_UNDER_VOICE, c.currentTime, 0.15);

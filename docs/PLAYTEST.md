@@ -34,7 +34,8 @@ Run through it once with the real TV, the host's device and two phones.
       says an answer: the TV shows what it heard, then the ding or the ✕.
       Try a wrong answer, then "Wrong call? Take it back" on the host screen.
 - [ ] **Your microphone.** Tap 🎤 Mic on the host screen, allow the microphone,
-      and talk with the phone close to your mouth. Your voice comes out of the
+      and talk with the phone close to your mouth. The bar changes from "Say
+      something!" to "On the TV" once the TV page hears you. Your voice comes out of the
       TV, the music gets quieter and the announcer stays silent until you tap
       "Turn off". Set the slider as loud as it goes without squealing. If your
       voice arrives late, that's AirPlay: use an HDMI cable (see below).
@@ -72,6 +73,7 @@ Run through it once with the real TV, the host's device and two phones.
 | A yellow "Lost the connection" banner | Wait a few seconds; it reconnects by itself. If it doesn't, reload the page. |
 | "A new version of the game is available" | Someone merged a change. Reload the page. If the game was lost, start a new room. |
 | The TV is silent | Check the host screen's TV status. Tap the TV screen, and check the TV's own volume. |
+| The microphone bar stays on "Say something!" | The TV page gets no sound from your phone. Turn the microphone off and on, then reload the TV page and tap it to start the sound. |
 | Your microphone squeals | Turn its slider or the TV down, hold the phone closer to your mouth, and step away from the TV. |
 | Your voice comes out of the TV a moment late | AirPlay delays all sound, and the game can't fix that. Connect the laptop to the TV with an HDMI cable. |
 | The microphone can't reach the TV page | Put the phone and the laptop on the same Wi-Fi. If the TV page asks about devices on your network, choose Allow. |

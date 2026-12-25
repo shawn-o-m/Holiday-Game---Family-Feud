@@ -61,16 +61,18 @@ export function HostMicButton({ state }: { state: RoomState }) {
         ? "Paused by your phone"
         : state.auto.listening
           ? "Muted while a player answers"
-          : "On the TV";
-  const heard = live && !tvSilent && !status.held && !state.auto.listening;
+          : status.heard
+            ? "On the TV"
+            : "Say something!";
+  const audible = live && !tvSilent && !status.held && !state.auto.listening;
 
   return (
-    <section className={`mic-dock mic-bar ${heard ? "live" : ""}`} aria-label="Microphone">
+    <section className={`mic-dock mic-bar ${audible && status.heard ? "live" : ""}`} aria-label="Microphone">
       <KeepAwake />
       <p className="mic-status" role="status">
         <span className="mic-dot" aria-hidden="true" /> {message}
       </p>
-      {heard && (
+      {audible && (
         <input
           className="mic-volume"
           type="range"

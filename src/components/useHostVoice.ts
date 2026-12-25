@@ -13,6 +13,7 @@ import { playHostVoice, type HostVoice } from "@/lib/sound";
  */
 export function useHostVoice(soundOn: boolean, mute: boolean): { micOn: boolean; announce: () => void } {
   const [stream, setStream] = useState<MediaStream | null>(null);
+  const [hostId, setHostId] = useState<string | null>(null);
   const [level, setLevel] = useState<number>(MIC_VOLUME.start);
   const voice = useRef<HostVoice | null>(null);
 
@@ -38,7 +39,10 @@ export function useHostVoice(soundOn: boolean, mute: boolean): { micOn: boolean;
           const peer = new MicPeer(send);
           host = { id: from, peer };
           const { pc } = peer;
-          pc.ontrack = ({ track }) => setStream(new MediaStream([track]));
+          pc.ontrack = ({ track }) => {
+            setHostId(from);
+            setStream(new MediaStream([track]));
+          };
           pc.onconnectionstatechange = () => {
             if (pc.connectionState === "failed" || pc.connectionState === "closed") hangUp();
           };
@@ -60,11 +64,18 @@ export function useHostVoice(soundOn: boolean, mute: boolean): { micOn: boolean;
     if (!stream || !soundOn) return;
     const playing = playHostVoice(stream);
     voice.current = playing;
+    // Tell the host once their voice really comes out of here.
+    const check = setInterval(() => {
+      if (!playing?.isAudible()) return;
+      clearInterval(check);
+      getSocket().emit("mic:signal", { to: hostId, signal: { kind: "heard" } });
+    }, 100);
     return () => {
+      clearInterval(check);
       voice.current = null;
       playing?.stop();
     };
-  }, [stream, soundOn]);
+  }, [stream, soundOn, hostId]);
 
   useEffect(() => {
     voice.current?.setLevel(mute ? 0 : level);
