@@ -65,6 +65,7 @@ with a green dot.
 | `src/components/` | Reusable pieces of UI |
 | `src/lib/` | Game logic in plain TypeScript, with tests next to it |
 | `.github/workflows/ci.yml` | The automatic checks that run on every PR |
+| `.github/workflows/code-review.yml` | The automatic code review on every PR ([how it works](docs/CODE_REVIEW.md)) |
 | `render.yaml` | How Render builds and runs the live app |
 | `src/data/questions.json` | The survey questions ([how to write them](docs/QUESTIONS.md)) |
 | `docs/PLAN.md` | The project plan |
@@ -78,7 +79,9 @@ Every change goes through the same loop, even small ones:
 3. Make **commits** on the branch.
 4. Open a **pull request** (PR) so the change can be reviewed.
 5. Automatic **checks** (CI) run on the PR: lint, type check, tests, build.
-6. Shawn **reviews and merges** the PR into `main`.
+   An automatic **code review** also posts any bugs, security or privacy
+   problems it finds as a comment.
+6. Shawn **reads the review**, then reviews and merges the PR into `main`.
 7. Once CI passes on `main`, **Render deploys it** automatically.
 
 The details, and the reasons behind each step, are in
