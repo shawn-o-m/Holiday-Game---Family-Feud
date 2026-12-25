@@ -16,6 +16,8 @@
 // Browsers only allow sound after the person taps or clicks the page, so
 // nothing plays until enableSound() is called from a tap.
 
+import { preferPlayback } from "./audioSession";
+import { micGain } from "./micSignal";
 import { unlockSpeech } from "./voice";
 
 type Wave = OscillatorType;
@@ -25,6 +27,7 @@ const STORAGE_KEY = "hfo-sound";
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let introPlayer: HTMLAudioElement | null = null; // plan B for the host's welcome
+let musicBus: GainNode | null = null; // all music goes through here, so it can step back for the host's voice
 let output: AudioNode | null = null; // the final compressor, after the studio echo
 let noise: AudioBuffer | null = null;
 let enabled = false;
@@ -89,15 +92,7 @@ export function soundWasEnabled(): boolean {
  * plays, so we play a tiny silent one on a loop.
  */
 function preferMediaPlayback() {
-  const nav = navigator as Navigator & { audioSession?: { type: string } };
-  if (nav.audioSession) {
-    try {
-      nav.audioSession.type = "playback";
-    } catch {
-      // Not allowed here; the fallback below still helps.
-    }
-    return;
-  }
+  if (preferPlayback()) return;
   const appleTouch = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
   if (!appleTouch) return;
   const silent = new Audio(silentWav());
@@ -148,6 +143,8 @@ export function enableSound(): void {
     master = ctx.createGain();
     master.gain.value = 1;
     master.connect(glue);
+    musicBus = ctx.createGain();
+    musicBus.connect(master);
     // A touch of "studio" echo: everything also goes through a reverb, mixed
     // in quietly, so sounds feel like they're in a big TV studio, not a box.
     const reverb = ctx.createConvolver();
@@ -568,11 +565,11 @@ export function duckMusic(seconds: number) {
 /** Starts a piece of music. Does nothing if that piece is already playing. */
 export function playMusic(kind: MusicKind, options: { endsAt?: number } = {}) {
   const c = ready();
-  if (!c || !master || music?.kind === kind) return;
+  if (!c || !musicBus || music?.kind === kind) return;
   stopMusic();
   const gain = c.createGain();
   gain.gain.value = MUSIC_VOLUME;
-  gain.connect(master);
+  gain.connect(musicBus);
   music = { kind, gain };
   const me = music;
   const startAt = c.currentTime + 0.08;
@@ -605,6 +602,59 @@ export function playMusic(kind: MusicKind, options: { endsAt?: number } = {}) {
     me.timer = setTimeout(loop, (nextLoopAt - c.currentTime - 0.4) * 1000);
   };
   loop();
+}
+
+// ---------- the host's live microphone ----------
+
+export interface HostVoice {
+  /** The host's volume (see MIC_VOLUME), or 0 for silence. */
+  setLevel(level: number): void;
+  stop(): void;
+}
+
+/** How loud the music is while the host talks. */
+const MUSIC_UNDER_VOICE = 0.25;
+
+/** Plays the host's voice, with the music turned down under it. Null if the sound isn't on. */
+export function playHostVoice(stream: MediaStream): HostVoice | null {
+  const c = ready();
+  if (!c || !output || !musicBus) return null;
+  const bus = musicBus.gain;
+  // Chrome only passes on sound from another device while an <audio> element
+  // also has it. That one is muted, so it isn't heard twice.
+  const keepAlive = new Audio();
+  keepAlive.muted = true;
+  keepAlive.srcObject = stream;
+  void keepAlive.play().catch(() => {});
+
+  const source = c.createMediaStreamSource(stream);
+  // Takes out rumble and handling noise, which would use up the TV's volume.
+  const rumble = c.createBiquadFilter();
+  rumble.type = "highpass";
+  rumble.frequency.value = 110;
+  const volume = c.createGain();
+  volume.gain.value = 0;
+  // A ceiling, so shouting (or the start of a squeal) can't get painfully loud.
+  const ceiling = c.createDynamicsCompressor();
+  ceiling.threshold.value = -12;
+  ceiling.ratio.value = 20;
+  ceiling.attack.value = 0.002;
+  ceiling.release.value = 0.15;
+  // Straight to the output: studio echo would make the words harder to follow.
+  source.connect(rumble).connect(volume).connect(ceiling).connect(output);
+
+  return {
+    setLevel(level) {
+      volume.gain.setTargetAtTime(level === 0 ? 0 : micGain(level), c.currentTime, 0.03);
+      bus.setTargetAtTime(level === 0 ? 1 : MUSIC_UNDER_VOICE, c.currentTime, 0.15);
+    },
+    stop() {
+      source.disconnect();
+      ceiling.disconnect();
+      keepAlive.srcObject = null;
+      bus.setTargetAtTime(1, c.currentTime, 0.4);
+    },
+  };
 }
 
 // ---------- the host's recorded welcome ----------

@@ -7,6 +7,7 @@ import type { FamilyMode } from "./familyQuestions";
 import type { PublicFastRound } from "./fastRound";
 import type { GameAction, GameEventType, Phase } from "./game";
 import type { LookId } from "./looks";
+import type { MicSignal } from "./micSignal";
 import type { Question } from "./questions";
 
 export type TeamId = "A" | "B";
@@ -228,6 +229,8 @@ export interface ClientToServerEvents {
   "player:choose": (args: { turn: number; choice: PlayerChoice }, reply: (result: Result<null>) => void) => void;
   /** The host asks every TV board in the room to play a test sound. */
   "host:soundCheck": () => void;
+  /** Connecting the host's microphone to a TV: from the host to one TV (`to`) or to all of them (null), and back. */
+  "mic:signal": (args: { to: string | null; signal: MicSignal }) => void;
   /** A player cheers ("Good answer!", a clap...). Limited to one a second per player. */
   "player:cheer": (args: { kind: CheerKind }) => void;
   /** A player picks (or switches) team. */
@@ -248,6 +251,8 @@ export interface ServerToClientEvents {
   "host:said": (said: HostSaid | null) => void;
   /** The host asked the TV to play a test sound. */
   "room:soundCheck": () => void;
+  /** Connecting the host's microphone. Only sent between the host and the TV boards. */
+  "mic:signal": (args: { from: string; signal: MicSignal }) => void;
   /** A player's selfie. Only sent to the TV boards and to that player's own phone. */
   "room:photo": (photo: PlayerPhoto) => void;
   /** Someone cheered. Not part of the room state: it's a moment, not something to remember. */
