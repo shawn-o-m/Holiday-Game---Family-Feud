@@ -15,6 +15,7 @@ import { FullscreenButton, useWakeLock } from "@/components/TvTools";
 import Link from "next/link";
 import { useAnnouncer } from "@/components/useAnnouncer";
 import { useBoardSounds } from "@/components/useBoardSounds";
+import { useHostVoice } from "@/components/useHostVoice";
 import { useRevealBeat } from "@/components/useRevealBeat";
 import { TeamColumns } from "@/components/TeamColumns";
 import type { RoomState } from "@/lib/protocol";
@@ -38,7 +39,11 @@ export function BoardScreen({ code }: { code: string }) {
   const [firstSeq, setFirstSeq] = useState<number | null>(null);
   if (firstSeq === null && state) setFirstSeq(state.game.lastEvent.seq);
   useBoardSounds(state, soundOn, beat, reportWelcome);
-  useAnnouncer(state, soundWorking, beat);
+  // While a player talks into their phone, it should hear them and not the host.
+  const answering = Boolean(state?.auto.listening);
+  const { micOn, announce } = useHostVoice(soundOn, answering);
+  useAnnouncer(state, soundWorking, beat, micOn);
+  const micBadge = micOn && !answering && soundOn && <p className="on-air">🎤 The host is talking</p>;
   // The site address, for the QR code. Empty during server rendering; that's
   // fine because the QR only shows once the room state arrives in the browser.
   const [origin] = useState(() => (typeof window === "undefined" ? "" : window.location.origin));
@@ -48,6 +53,7 @@ export function BoardScreen({ code }: { code: string }) {
     const onConnect = async () => {
       const result = await socket.emitWithAck("board:watch", { code, soundOn: isSoundEnabled() && !isSoundBlocked() });
       setError(result.ok ? null : result.error);
+      if (result.ok) announce();
     };
     const onClosed = () => setError("This room has closed. Start a new one from the host screen.");
     socket.on("connect", onConnect);
@@ -59,7 +65,7 @@ export function BoardScreen({ code }: { code: string }) {
       socket.off("room:state", setState);
       socket.off("room:closed", onClosed);
     };
-  }, [code]);
+  }, [code, announce]);
 
   // Tell the server whether this TV's sound is on, so the host can be warned.
   useEffect(() => {
@@ -136,6 +142,7 @@ export function BoardScreen({ code }: { code: string }) {
           <Confetti key={`confetti-${game.lastEvent.seq}`} delay={(event === "trophy" ? AWARD_REVEAL_MS : beat?.seq === game.lastEvent.seq ? BEAT_MS : 0) / 1000} />
         )}
         <CheerOverlay soundOn={soundOn} />
+        {micBadge}
         {startScreen}
         <p className="corner-code">
           Join: {host}/play · <strong>{state.code}</strong>
@@ -164,6 +171,7 @@ export function BoardScreen({ code }: { code: string }) {
       </div>
       <TeamColumns state={state} size="large" />
       {state.welcomePlayedMs !== null && <Welcome />}
+      {micBadge}
       {startScreen}
       {!state.hostConnected && <p className="hint">Waiting for the host to reconnect…</p>}
       <p className="hint tv-help-link">

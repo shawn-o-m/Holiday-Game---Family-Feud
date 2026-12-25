@@ -42,8 +42,9 @@ function autoLine({ game, teams, auto }: RoomState): string | null {
   }
 }
 
-export function useAnnouncer(state: RoomState | null, soundOn: boolean, beat: Beat | null) {
-  const on = Boolean(state?.voice) && soundOn;
+/** `hostTalking`: the host is on the microphone, so the announcer leaves the talking to them. */
+export function useAnnouncer(state: RoomState | null, soundOn: boolean, beat: Beat | null, hostTalking = false) {
+  const on = Boolean(state?.voice) && soundOn && !hostTalking;
   const lastSeq = useRef<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const event = state?.game.lastEvent;
@@ -128,7 +129,9 @@ export function useAnnouncer(state: RoomState | null, soundOn: boolean, beat: Be
 
   // Quiet when switched off, and when the board closes.
   useEffect(() => {
-    if (!on) stopSpeaking();
+    if (on) return;
+    clearTimeout(timer.current);
+    stopSpeaking();
   }, [on]);
   useEffect(
     () => () => {

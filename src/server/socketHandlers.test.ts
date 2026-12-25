@@ -5,6 +5,7 @@ import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Server } from "socket.io";
 import { io as connect, type Socket } from "socket.io-client";
+import type { MicSignal } from "../lib/micSignal";
 import type { ClientToServerEvents, PlayerPhoto, RoomState, ServerToClientEvents } from "../lib/protocol";
 import { registerSocketHandlers, type GameServer } from "./socketHandlers";
 
@@ -47,6 +48,63 @@ function nextState(client: Client, check: (s: RoomState) => boolean): Promise<Ro
     client.on("room:state", listener);
   });
 }
+
+describe("the host's microphone", () => {
+  type Heard = { from: string; signal: MicSignal };
+  const nextSignal = (client: Client) => new Promise<Heard>((resolve) => client.once("mic:signal", resolve));
+
+  async function roomWithTvAndPlayer() {
+    const [host, board, player] = [newClient(), newClient(), newClient()];
+    const created = await host.emitWithAck("host:create");
+    if (!created.ok) throw new Error(created.error);
+    const { code } = created.data;
+    await board.emitWithAck("board:watch", { code });
+    await player.emitWithAck("player:join", { code, name: "Ann" });
+    return { host, board, player, code };
+  }
+
+  it("connects the host and the TV, and leaves phones and other rooms out of it", async () => {
+    const { host, board, player } = await roomWithTvAndPlayer();
+    const other = await roomWithTvAndPlayer();
+    const leaks: Heard[] = [];
+    [player, other.host, other.board, other.player].forEach((c) => c.on("mic:signal", (s) => leaks.push(s)));
+
+    const hello = nextSignal(board);
+    host.emit("mic:signal", { to: null, signal: { kind: "hello" } });
+    expect(await hello).toEqual({ from: host.id, signal: { kind: "hello" } });
+
+    const ready = nextSignal(host);
+    board.emit("mic:signal", { to: host.id!, signal: { kind: "ready" } });
+    expect(await ready).toEqual({ from: board.id, signal: { kind: "ready" } });
+
+    // A player can't speak through the TV, and a host can't reach outside their room.
+    let boardHeard = 0;
+    board.on("mic:signal", () => (boardHeard += 1));
+    player.emit("mic:signal", { to: null, signal: { kind: "hello" } });
+    player.emit("mic:signal", { to: board.id!, signal: { kind: "offer", sdp: "x" } });
+    host.emit("mic:signal", { to: other.board.id!, signal: { kind: "offer", sdp: "x" } });
+    host.emit("mic:signal", { to: player.id!, signal: { kind: "offer", sdp: "x" } });
+    // Replies come back in order, so once these arrive, the messages above have been handled.
+    await host.emitWithAck("host:action", { type: "setVoice", on: true });
+    await player.emitWithAck("player:pickTeam", { team: "A" });
+    await other.host.emitWithAck("host:action", { type: "setVoice", on: true });
+    expect(boardHeard).toBe(0);
+    expect(leaks).toEqual([]);
+  });
+
+  it("tells the TV when the host is gone", async () => {
+    const first = await roomWithTvAndPlayer();
+    const { id } = first.host;
+    const dropped = nextSignal(first.board);
+    first.host.disconnect();
+    expect(await dropped).toEqual({ from: id, signal: { kind: "bye" } });
+
+    const second = await roomWithTvAndPlayer();
+    const moved = nextSignal(second.board);
+    await second.host.emitWithAck("host:create"); // a new room
+    expect((await moved).signal).toEqual({ kind: "bye" });
+  });
+});
 
 describe("room events", () => {
   it("sends a selfie to the TV and the player's own phone, but not to other phones", async () => {

@@ -5,6 +5,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { HostControls } from "@/components/HostControls";
+import { HostMicButton } from "@/components/HostMicButton";
 import { HostSpeaker } from "@/components/HostSpeaker";
 import { TeamColumns } from "@/components/TeamColumns";
 import type { HostFastView, HostSaid, RoomState } from "@/lib/protocol";
@@ -119,6 +120,7 @@ export default function HostPage() {
       <button className="button button-secondary small" onClick={startNewRoom}>
         Start a new room
       </button>
+      <HostMicButton key={state.code} state={state} />
     </main>
   );
 }

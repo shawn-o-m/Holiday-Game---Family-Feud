@@ -11,6 +11,7 @@ import type {
 import { AWARD_KINDS, type AwardKind } from "../lib/awards";
 import { FAMILY_MODES, parseFamilyQuestions, type FamilyMode } from "../lib/familyQuestions";
 import { AUTO_MODES, CHEERS, PLAYER_CHOICES, TEAM_IDS, type AutoMode, type PlayerChoice } from "../lib/protocol";
+import { parseMicSignal } from "../lib/micSignal";
 import { RoomStore } from "../lib/rooms";
 import { serverVersion } from "../lib/version";
 
@@ -122,9 +123,16 @@ export function registerSocketHandlers(io: GameServer, store: RoomStore = new Ro
     io.to(hostRoom(code)).emit("host:said", store.getHostSaid(code));
   };
 
+  // If a host leaves without switching their microphone off, the TVs shouldn't keep waiting for it.
+  const hangUpMic = (socket: GameSocket) => {
+    const { code, role } = socket.data;
+    if (role === "host" && code) io.to(boardRoom(code)).emit("mic:signal", { from: socket.id, signal: { kind: "bye" } });
+  };
+
   // A socket only belongs to one room. Leave the old one before joining a new one.
   const enterRoom = (socket: GameSocket, code: string, data: SocketData) => {
     if (socket.data.code) {
+      hangUpMic(socket);
       if (socket.data.role === "board") {
         store.setBoard(socket.data.code, socket.id, null);
         broadcast(socket.data.code);
@@ -281,6 +289,19 @@ export function registerSocketHandlers(io: GameServer, store: RoomStore = new Ro
       io.to(code).emit("room:soundCheck");
     });
 
+    // The host's microphone and the TVs find each other through here. The sound doesn't pass through.
+    socket.on("mic:signal", (args) => {
+      const { code, role } = socket.data;
+      const signal = parseMicSignal(args?.signal);
+      if (!code || !signal || (role !== "host" && role !== "board")) return;
+      const others = role === "host" ? boardRoom(code) : hostRoom(code);
+      if (args.to === null) {
+        io.to(others).emit("mic:signal", { from: socket.id, signal });
+      } else if (io.sockets.adapter.rooms.get(others)?.has(args.to)) {
+        io.to(args.to).emit("mic:signal", { from: socket.id, signal });
+      }
+    });
+
     socket.on("player:cheer", (args) => {
       const { code, role, playerId, lastCheerAt = 0 } = socket.data;
       if (role !== "player" || !code || !playerId) return;
@@ -298,6 +319,7 @@ export function registerSocketHandlers(io: GameServer, store: RoomStore = new Ro
     socket.on("disconnect", () => {
       const { code, role, playerId } = socket.data;
       if (!code) return;
+      hangUpMic(socket);
       if (role === "player" && playerId) store.setPlayerConnected(code, playerId, false);
       if (role === "host") store.setHostConnected(code, false);
       if (role === "board") store.setBoard(code, socket.id, null);
