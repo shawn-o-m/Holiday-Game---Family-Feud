@@ -468,19 +468,31 @@ export class RoomStore {
     const moved: string[] = [];
     for (const room of this.rooms.values()) {
       if (room.auto.mode !== "on") continue;
-      const { game, auto } = room;
-      const pub = publicGame(game, room.players);
-      const talking = auto.talking?.seq === game.lastEvent.seq ? auto.talking.since : null;
-      const step = nextStep(game, pub, room.players, auto.turnAt, talking);
-      if (!step || this.now() < step.at) continue;
-      if (!this.updateGame(room.code, step.action).ok) continue;
-      if (step.action.type === "strike") {
-        const who = whoAnswers(game, room.players);
-        this.noteCall(room, game, who ? this.nameOf(room, who.id) : "", null);
+      try {
+        if (this.runAutoHost(room)) moved.push(room.code);
+      } catch (error) {
+        // A bug here must never stop the server, which would end everyone's game.
+        // Hand the game back to the person who set it up, right where it is.
+        console.error(`Automatic host failed in room ${room.code}`, error);
+        room.auto.mode = "off";
+        moved.push(room.code);
       }
-      moved.push(room.code);
     }
     return moved;
+  }
+
+  private runAutoHost(room: Room): boolean {
+    const { game, auto } = room;
+    const pub = publicGame(game, room.players);
+    const talking = auto.talking?.seq === game.lastEvent.seq ? auto.talking.since : null;
+    const step = nextStep(game, pub, room.players, auto.turnAt, talking);
+    if (!step || this.now() < step.at) return false;
+    if (!this.updateGame(room.code, step.action).ok) return false;
+    if (step.action.type === "strike") {
+      const who = whoAnswers(game, room.players);
+      this.noteCall(room, game, who ? this.nameOf(room, who.id) : "", null);
+    }
+    return true;
   }
 
   private publicAuto(room: Room, pub: PublicGameState): PublicAuto {

@@ -1,5 +1,5 @@
 // The automatic host, end to end: a room where nobody is hosting.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { TALKING_MS } from "./autopilot";
 import type { Question } from "./questions";
 import { RoomStore } from "./rooms";
@@ -188,6 +188,31 @@ describe("automatic host", () => {
     }
     expect([...phases].sort()).toEqual(["awards", "faceoff", "fastRound", "gameOver", "play", "roundOver"]);
     expect(state().game.fast).toMatchObject({ stage: "done", won: true });
+  });
+
+  it("lets a person take over mid-game with the scores and board as they were", () => {
+    const { store, code, state, say, wait } = setUpPlay();
+    say("Abe", "banana");
+    say("Ann", "shoe");
+    const before = state().game;
+    store.hostAction(code, { type: "setAuto", mode: "off" });
+    wait(60);
+    expect(state().game).toEqual({ ...before, faceoff: { ...before.faceoff, clockEndsAt: state().game.faceoff.clockEndsAt } });
+    expect(store.hostAction(code, { type: "reveal", index: 2 }).ok).toBe(true); // clears the board
+    expect(state().game).toMatchObject({ phase: "roundOver", scores: { A: 90, B: 0 } });
+    expect(store.hostAction(code, { type: "nextRound" }).ok).toBe(true);
+  });
+
+  it("hands the game to the host instead of crashing if something goes wrong", () => {
+    const { store, state, wait } = setUpPlay();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(store as unknown as { runAutoHost: () => boolean }, "runAutoHost").mockImplementation(() => {
+      throw new Error("bug");
+    });
+    wait(1);
+    expect(log).toHaveBeenCalledOnce();
+    expect(state()).toMatchObject({ auto: { mode: "off" }, game: { phase: "play", bank: 40 } });
+    vi.restoreAllMocks();
   });
 
   it("stops when everyone has gone home", () => {
