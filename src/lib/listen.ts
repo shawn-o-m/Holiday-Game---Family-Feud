@@ -71,6 +71,36 @@ function askFirst(then: () => void) {
   setTimeout(go, 3000); // in case the phone never says it finished
 }
 
+/** The latest use of the microphone, and the setting to go back to after it. */
+let borrowed: { before: string } | null = null;
+
+/**
+ * Game sound tells iPhones that this page only plays sound ("playback"), and
+ * that may switch the microphone off. So go back to Safari's normal setting
+ * ("auto") while listening. Not "play-and-record": people report in the bug
+ * above that it makes speech recognition deaf. Returns a function that puts
+ * the old setting back. Browsers without this setting ignore it.
+ */
+function makeRoomForMicrophone(): () => void {
+  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+  if (!session) return () => {};
+  const set = (type: string) => {
+    try {
+      session.type = type;
+    } catch {
+      // Not allowed here. Listening may still work.
+    }
+  };
+  const mine = { before: borrowed?.before ?? session.type };
+  borrowed = mine;
+  set("auto");
+  return () => {
+    if (borrowed !== mine) return; // done already, or a newer one is listening
+    borrowed = null;
+    set(mine.before);
+  };
+}
+
 /** Listens for one answer. Call it from a tap: phones only allow the microphone then. Returns a function that ignores the rest. */
 export function listen({ onReady, onWords, onHeard, onProblem }: ListenEvents): () => void {
   const Recognizer = recognitionClass();
@@ -83,7 +113,9 @@ export function listen({ onReady, onWords, onHeard, onProblem }: ListenEvents): 
   let guesses: string[] = [];
   let settled: ReturnType<typeof setTimeout> | undefined;
   let giveUp: ReturnType<typeof setTimeout> | undefined;
+  let started = false;
   const recognizer = new Recognizer();
+  const giveBackSound = makeRoomForMicrophone();
 
   const finish = (report: () => void) => {
     if (finished) return;
@@ -92,6 +124,8 @@ export function listen({ onReady, onWords, onHeard, onProblem }: ListenEvents): 
     clearTimeout(giveUp);
     // Cutting a session short is what breaks the next one on iPhones, so there it ends by itself.
     if (!apple) recognizer.stop();
+    // Once it's started, wait for it to really end: changing the setting earlier could cut it short too.
+    if (!started) giveBackSound();
     report();
   };
   const heardOrSilent = () => finish(() => (guesses.length ? onHeard(guesses) : onProblem("silent")));
@@ -121,12 +155,16 @@ export function listen({ onReady, onWords, onHeard, onProblem }: ListenEvents): 
       finish(() => onProblem("blocked"));
     } else heardOrSilent();
   };
-  recognizer.onend = heardOrSilent;
+  recognizer.onend = () => {
+    giveBackSound();
+    heardOrSilent();
+  };
 
   const start = () => {
     if (finished) return;
     try {
       recognizer.start();
+      started = true;
     } catch {
       return finish(() => onProblem("silent")); // an earlier session is still closing
     }

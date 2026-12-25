@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { canListen, listen, type ListenProblem } from "@/lib/listen";
 import type { PlayerChoice, RoomState } from "@/lib/protocol";
 import { getSocket } from "@/lib/socket";
+import { enableSound } from "@/lib/sound";
 import { fastSeconds } from "@/lib/status";
 import { useCountdown } from "./useCountdown";
 
@@ -225,6 +226,7 @@ export function MicTest({ optional }: { optional: boolean }) {
   useEffect(() => () => stop.current?.(), []);
 
   const test = () => {
+    enableSound(); // like a buzz does, so this tries the microphone the way it's used in the game
     setBusy(true);
     setStatus("Say something…");
     stop.current = listen({
