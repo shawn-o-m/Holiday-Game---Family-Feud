@@ -64,16 +64,24 @@ Typing on a phone is messy ("sandwhich", "a sandwich", "subs"). For the MVP
 the **host decides**: the host's screen shows what the player said, and the host
 taps the matching answer or "strike".
 
+**Phones are an optional extra.** While a person hosts as usual, the player
+whose turn it is can also say (or type) their answer on their own phone:
+
+1. Their browser turns speech into text, and the phone shows what it heard for
+   2.5 seconds, so a mishearing can be fixed.
+2. The server matches the text to the board (`src/lib/judge.ts`). Filler words,
+   plurals and typing mistakes don't matter, and
+   `src/data/accepted-answers.json` lists other wordings for each answer.
+   `src/data/similar-words.json` knows words with the same meaning.
+3. If it's certain, the answer is revealed. If it isn't, the host sees what was
+   said and the closest answer, and decides. The game never gives a strike by
+   itself, and the host never has to wait for a phone.
+
 **The game can also host itself** (the host turns it on in the lobby). Then:
 
-1. The player whose turn it is taps the microphone on their own phone and says
-   their answer, or types it. Their browser turns speech into text.
-2. The phone shows what it heard for 2.5 seconds, so a mishearing can be fixed.
-3. The server matches the text to the board (`src/lib/judge.ts`): filler words,
-   plurals and typing mistakes don't matter, and
-   `src/data/accepted-answers.json` lists other wordings for each answer. The
-   answers never leave the server.
-4. The server also makes the host's other moves on a timer
+1. Every answer comes from the phones. Words with the same meaning count, and
+   if an answer is only close, the player is asked once to say it another way.
+2. The server also makes the host's other moves on a timer
    (`src/lib/autopilot.ts`): strikes when time runs out, leftover answers, the
    next round, the awards and the Fast Round.
 

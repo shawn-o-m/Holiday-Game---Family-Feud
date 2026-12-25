@@ -66,6 +66,8 @@ export function parseHostAction(input: unknown): HostAction | null {
       return typeof raw.on === "boolean" ? { type: "setVoice", on: raw.on } : null;
     case "setAuto":
       return AUTO_MODES.includes(raw.mode as AutoMode) ? { type: "setAuto", mode: raw.mode as AutoMode } : null;
+    case "setPhoneAnswers":
+      return typeof raw.on === "boolean" ? { type: "setPhoneAnswers", on: raw.on } : null;
     case "renameTeam":
       return isTeam(raw.team) && typeof raw.name === "string"
         ? { type: "renameTeam", team: raw.team, name: raw.name }
@@ -117,6 +119,7 @@ export function registerSocketHandlers(io: GameServer, store: RoomStore = new Ro
     io.to(code).emit("room:state", state);
     io.to(hostRoom(code)).emit("host:question", store.getHostQuestion(code));
     io.to(hostRoom(code)).emit("host:fast", store.getHostFast(code));
+    io.to(hostRoom(code)).emit("host:said", store.getHostSaid(code));
   };
 
   // A socket only belongs to one room. Leave the old one before joining a new one.
@@ -243,7 +246,7 @@ export function registerSocketHandlers(io: GameServer, store: RoomStore = new Ro
       if (result.ok) broadcast(code);
     });
 
-    // The automatic host: players answer and decide on their own phones.
+    // Players can answer on their own phones, and decide things when nobody is hosting.
     socket.on("player:listening", (args) => {
       const { code, role, playerId } = socket.data;
       if (role !== "player" || !code || !playerId) return;

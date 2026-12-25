@@ -2755,3 +2755,31 @@ html:has(.board) {
     animation: none;
   }
 }
+
+/* A phone answer that needs the host's decision. */
+.said-card {
+  position: fixed;
+  top: 0.5rem;
+  left: 50%;
+  z-index: 25;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  width: min(94vw, 32rem);
+  padding: 0.9rem;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+  border: 3px solid var(--gold);
+  border-radius: 1rem;
+  background: var(--bg-accent);
+  font-size: 1.2rem;
+  text-align: center;
+}
+
+.said-card.said-note {
+  display: block;
+  border-width: 2px;
+  font-size: 1rem;
+  pointer-events: none;
+}

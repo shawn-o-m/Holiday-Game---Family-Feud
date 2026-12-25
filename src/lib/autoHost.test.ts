@@ -14,10 +14,13 @@ const QUESTIONS: Question[] = Array.from({ length: 12 }, (_, i) => ({
   ],
 }));
 
-function setUp() {
+const withAnswers = (texts: string[]) =>
+  QUESTIONS.map((q) => ({ ...q, answers: texts.map((text, i) => ({ text, points: 40 - i * 10 })) }));
+
+function setUp(answers = ["Apple", "Banana", "Cherry"]) {
   let time = 1_000_000;
   let tokens = 0;
-  const store = new RoomStore(() => time, () => "GQZK", () => `token-${++tokens}`, QUESTIONS);
+  const store = new RoomStore(() => time, () => "GQZK", () => `token-${++tokens}`, withAnswers(answers));
   const { code } = store.createRoom();
   const ids: Record<string, string> = {};
   for (const [name, team] of [["Ann", "A"], ["Abe", "A"], ["Bea", "B"], ["Bob", "B"]] as const) {
@@ -48,8 +51,8 @@ function setUp() {
 }
 
 /** Round 1, with Ann's team in control after she got the #1 answer. */
-function setUpPlay() {
-  const game = setUp();
+function setUpPlay(answers?: string[]) {
+  const game = setUp(answers);
   game.store.buzz(game.code, game.ids.Ann);
   game.say("Ann", "an apple");
   game.store.choose(game.code, game.ids.Ann, game.seq(), "play");
@@ -149,6 +152,14 @@ describe("automatic host", () => {
     expect(store.getHostQuestion(code)?.answers).toHaveLength(3);
   });
 
+  it("asks once to say it another way when an answer is only close", () => {
+    const { state, say } = setUpPlay(["Apple", "Red banana bread", "Cherry"]);
+    expect(say("Abe", "a loaf of banana")).toEqual({ ok: true, data: "closer" });
+    expect(state().game.strikes).toBe(0);
+    expect(say("Abe", "a loaf of banana")).toEqual({ ok: true, data: "judged" });
+    expect(state().game.strikes).toBe(1);
+  });
+
   it("waits while it's paused", () => {
     const { store, code, state, say, wait } = setUpPlay();
     store.hostAction(code, { type: "setAuto", mode: "paused" });
@@ -220,5 +231,69 @@ describe("automatic host", () => {
     Object.values(ids).forEach((id) => store.setPlayerConnected(code, id, false));
     wait(300);
     expect(state().game.strikes).toBe(0);
+  });
+});
+
+describe("phone answers while a person hosts", () => {
+  function setUpHosted(answers?: string[]) {
+    const game = setUpPlay(answers);
+    game.store.hostAction(game.code, { type: "setAuto", mode: "off" });
+    return game;
+  }
+
+  it("is on in a new room, and the host still sees every answer", () => {
+    const store = new RoomStore();
+    const { code } = store.createRoom();
+    expect(store.getState(code)?.auto).toMatchObject({ mode: "off", phoneAnswers: true });
+    store.hostAction(code, { type: "startGame" });
+    expect(store.getHostQuestion(code)?.answers.length).toBeGreaterThan(0);
+  });
+
+  it("reveals an answer it's certain about", () => {
+    const { store, code, state, say } = setUpHosted();
+    expect(say("Abe", "bananas")).toEqual({ ok: true, data: "judged" });
+    expect(state().game.slots[1]?.text).toBe("Banana");
+    expect(store.getHostSaid(code)).toBeNull();
+  });
+
+  it("never gives a strike: the host decides, and sees the closest answer", () => {
+    const { store, code, state, seq, say } = setUpHosted(["Apple", "Wallet", "Cherry"]);
+    expect(say("Abe", "a billfold")).toEqual({ ok: true, data: "host" });
+    expect(state().game.strikes).toBe(0);
+    expect(store.getHostSaid(code)).toEqual({ name: "Abe", text: "a billfold", closest: 1 });
+    store.hostAction(code, { type: "reveal", index: 1 });
+    expect(state().auto.heard).toEqual({ seq: seq(), name: "Abe", text: "a billfold" });
+    expect(store.getHostSaid(code)).toBeNull();
+
+    expect(say("Ann", "a shoe")).toEqual({ ok: true, data: "host" });
+    expect(store.getHostSaid(code)).toEqual({ name: "Ann", text: "a shoe", closest: null });
+    store.hostAction(code, { type: "strike" });
+    expect(state().game.strikes).toBe(1);
+  });
+
+  it("lets the host carry on without waiting for a phone", () => {
+    const { store, code, ids, state, seq } = setUpHosted();
+    const turn = seq();
+    store.setTalking(code, ids.Abe, turn, true);
+    expect(store.hostAction(code, { type: "strike" }).ok).toBe(true);
+    expect(store.answer(code, ids.Abe, turn, ["banana"]).ok).toBe(false); // too late, the host already called it
+    expect(state().game).toMatchObject({ strikes: 1, bank: 40 });
+  });
+
+  it("makes no moves by itself, and leaves play or pass to the host", () => {
+    const { store, code, ids, state, wait, seq } = setUp();
+    store.hostAction(code, { type: "setAuto", mode: "off" });
+    store.buzz(code, ids.Ann);
+    store.answer(code, ids.Ann, seq(), ["apple"]);
+    expect(store.choose(code, ids.Ann, seq(), "play").ok).toBe(false);
+    wait(120);
+    expect(state().game).toMatchObject({ phase: "faceoff", faceoff: { winner: "A" } });
+  });
+
+  it("can be switched off", () => {
+    const { store, code, state, say } = setUpHosted();
+    store.hostAction(code, { type: "setPhoneAnswers", on: false });
+    expect(state().auto.speakerIds).toEqual([]);
+    expect(say("Abe", "banana").ok).toBe(false);
   });
 });

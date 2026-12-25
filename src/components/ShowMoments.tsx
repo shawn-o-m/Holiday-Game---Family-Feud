@@ -159,13 +159,13 @@ export function FaceoffClock({ endsAt }: { endsAt: number | null }) {
  */
 export function StealHuddle({ state }: { state: RoomState }) {
   const seconds = useCountdown(state.game.stealEndsAt);
-  const captain = state.players.find((p) => p.id === state.auto.speakerIds[0])?.name;
+  const captain = state.auto.mode === "on" && state.players.find((p) => p.id === state.auto.speakerIds[0])?.name;
   const thieves: TeamId = state.game.controllingTeam === "A" ? "B" : "A";
   if (seconds === null) return null;
   return (
     <div className={`steal-huddle team-${thieves}`} aria-live="polite">
       <span className="steal-huddle-title">🕵️ {state.teams[thieves].name}, huddle up!{captain && ` ${captain} answers`}</span>
-      {state.auto.listening ? (
+      {state.auto.mode === "on" && state.auto.listening ? (
         <span className="listening-now">🎤 Listening…</span>
       ) : (
         <span className={`steal-huddle-clock ${seconds <= 5 ? "urgent" : ""}`}>{seconds === 0 ? "Time!" : seconds}</span>
@@ -175,10 +175,10 @@ export function StealHuddle({ state }: { state: RoomState }) {
   );
 }
 
-/** Did the latest event come from something a player said (or didn't say in time) with nobody hosting? */
-export const hasHeard = ({ auto, game }: RoomState) => auto.mode !== "off" && auto.heard?.seq === game.lastEvent.seq;
+/** Did the latest event come from something a player said on their phone (or didn't say in time)? */
+export const hasHeard = ({ auto, game }: RoomState) => auto.heard?.seq === game.lastEvent.seq;
 
-/** With nobody hosting: what the game heard, so everyone can see why it was right or wrong. */
+/** What the game heard, so everyone can see why it was right or wrong. */
 export function Heard({ state }: { state: RoomState }) {
   const { heard } = state.auto;
   if (!heard) return null;

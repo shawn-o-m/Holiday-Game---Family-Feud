@@ -18,9 +18,11 @@ import {
 import { parseLook } from "./looks";
 import { isSelfieData } from "./selfie";
 import type {
+  AnswerOutcome,
   AutoMode,
   HostAction,
   HostFastView,
+  HostSaid,
   PlayerChoice,
   PlayerPhoto,
   PublicAuto,
@@ -80,9 +82,14 @@ interface Room {
   auto: AutoHost;
 }
 
-/** What the server remembers for the automatic host (see autopilot.ts). */
+/** What the server remembers about phone answers and the automatic host (see autopilot.ts). */
 interface AutoHost {
   mode: AutoMode;
+  phoneAnswers: boolean;
+  /** A phone answer waiting for the person hosting to decide. */
+  said: (HostSaid & { seq: number }) | null;
+  /** The turn (event number) in which the automatic host already said "say it another way". */
+  nudged: number | null;
   /** When the last thing happened (ms). Every wait counts from here. */
   turnAt: number;
   /** The speaker's phone is listening. `times` stops anyone from stalling forever. */
@@ -144,7 +151,7 @@ export class RoomStore {
       game: createGame({ questions: this.questions }),
       history: [],
       lastActivity: this.now(),
-      auto: { mode: "off", turnAt: this.now(), talking: null, heard: null, beforeCall: null },
+      auto: { mode: "off", phoneAnswers: true, said: null, nudged: null, turnAt: this.now(), talking: null, heard: null, beforeCall: null },
     };
     this.rooms.set(code, room);
     return { code, hostToken: room.hostToken };
@@ -293,13 +300,13 @@ export class RoomStore {
     if (action.type === "setVoice") return this.setVoice(code, action.on);
     if (action.type === "setAuto") return this.setAuto(code, action.mode);
     if (action.type === "undoCall") return this.undoCall(code);
+    if (action.type === "setPhoneAnswers") return this.setPhoneAnswers(code, action.on);
+    if (action.type === "reveal" || action.type === "strike") return this.hostCall(code, action);
     if (action.type === "playWelcome") return this.playWelcome(code);
     if (action.type === "cancelWelcome") return this.cancelWelcome(code);
     if (action.type === "startGame") return this.startGame(code);
     if (action.type === "hostBuzz") return this.hostBuzz(code, action.team);
     if (action.type === "fastStartClock") return this.updateGame(code, { type: "fastStartClock", now: this.now() });
-    // The server stamps the time, so the steal huddle clock agrees on every screen.
-    if (action.type === "strike") return this.updateGame(code, { type: "strike", at: this.now() });
     return this.updateGame(code, action);
   }
 
@@ -360,11 +367,39 @@ export class RoomStore {
     return ok(null);
   }
 
+  private setPhoneAnswers(code: string, on: boolean): Result<null> {
+    const room = this.rooms.get(code);
+    if (!room) return fail("That room doesn't exist anymore.");
+    room.auto = { ...room.auto, phoneAnswers: on, said: null, talking: null };
+    this.touch(room);
+    return ok(null);
+  }
+
+  /** The host reveals an answer or gives a strike. If it settles a phone answer, the TV shows what was said. */
+  private hostCall(code: string, action: { type: "reveal"; index: number } | { type: "strike" }): Result<null> {
+    const room = this.rooms.get(code);
+    if (!room) return fail("That room doesn't exist anymore.");
+    const before = room.game;
+    const said = this.getHostSaid(code);
+    // The server stamps the time, so the steal huddle clock agrees on every screen.
+    const result = this.updateGame(code, action.type === "strike" ? { type: "strike", at: this.now() } : action);
+    if (result.ok && said) this.noteCall(room, before, said.name, said.text);
+    return result;
+  }
+
+  /** A phone answer that's waiting for the host. It's gone as soon as anything else happens. */
+  getHostSaid(code: string): HostSaid | null {
+    const room = this.rooms.get(code);
+    const said = room?.auto.said;
+    if (!room || !said || room.auto.mode !== "off" || said.seq !== room.game.lastEvent.seq) return null;
+    return { name: said.name, text: said.text, closest: said.closest };
+  }
+
   /** Checks that a player's message is for what's happening right now. */
   private autoTurn(code: string, turn: number): Result<{ room: Room; pub: PublicGameState }> {
     const room = this.rooms.get(code);
     if (!room) return fail("That room doesn't exist anymore.");
-    if (room.auto.mode === "off") return fail("The host is running this game.");
+    if (room.auto.mode === "off" && !room.auto.phoneAnswers) return fail("The host is running this game.");
     if (room.auto.mode === "paused") return fail("The game is paused.");
     if (turn !== room.game.lastEvent.seq) return fail("Too late, the game has moved on.");
     return ok({ room, pub: publicGame(room.game, room.players) });
@@ -375,7 +410,7 @@ export class RoomStore {
     const found = this.autoTurn(code, turn);
     if (!found.ok) return false;
     const { room, pub } = found.data;
-    if (!speakers(pub, room.players).includes(playerId)) return false;
+    if (!this.maySpeak(room, pub).includes(playerId)) return false;
     const old = room.auto.talking?.seq === turn ? room.auto.talking : null;
     if (!on) {
       if (!old?.on) return false;
@@ -389,12 +424,15 @@ export class RoomStore {
     return true;
   }
 
-  /** The automatic host's main job: a player said something, so is it on the board? */
-  answer(code: string, playerId: string, turn: number, rawHeard: string[]): Result<"judged" | "taken"> {
+  /**
+   * A player said something into their phone, so is it on the board? If a person
+   * is hosting, the game only settles the certain ones, and never gives a strike.
+   */
+  answer(code: string, playerId: string, turn: number, rawHeard: string[]): Result<AnswerOutcome> {
     const found = this.autoTurn(code, turn);
     if (!found.ok) return found;
     const { room, pub } = found.data;
-    if (!speakers(pub, room.players).includes(playerId)) return fail("It's not your turn to answer.");
+    if (!this.maySpeak(room, pub).includes(playerId)) return fail("It's not your turn to answer.");
     const heard = rawHeard
       .slice(0, MAX_GUESSES)
       .map((text) => text.trim().replace(/\s+/g, " ").slice(0, MAX_SAID_LENGTH))
@@ -403,18 +441,33 @@ export class RoomStore {
     if (room.game.phase === "fastRound") return this.fastAnswer(room, heard);
 
     const before = room.game;
-    const index = judge(before.question!, heard, before.revealed);
-    if (index !== null && before.revealed[index]) {
+    const verdict = judge(before.question!, heard, before.revealed);
+    const done = (outcome: AnswerOutcome) => {
       room.auto.talking = room.auto.talking && { ...room.auto.talking, on: false };
-      return ok("taken");
+      return ok(outcome);
+    };
+    if (verdict?.certainty === "sure" && before.revealed[verdict.index]) return done("taken");
+    if (room.auto.mode === "off" && verdict?.certainty !== "sure") {
+      const closest = verdict && !before.revealed[verdict.index] ? verdict.index : null;
+      room.auto.said = { seq: turn, name: this.nameOf(room, playerId), text: heard[0], closest };
+      this.touch(room);
+      return done("host");
     }
+    if (verdict && before.revealed[verdict.index]) return done("taken");
+    if (verdict?.certainty === "unsure" && room.auto.nudged !== turn) {
+      // Nobody is hosting. Like a kind host, ask them once to be clearer.
+      room.auto.nudged = turn;
+      return done("closer");
+    }
+    // Different words with the same meaning count.
+    const index = verdict && verdict.certainty !== "unsure" ? verdict.index : null;
     const result = this.updateGame(code, index === null ? { type: "strike", at: this.now() } : { type: "reveal", index });
     if (!result.ok) return result;
     this.noteCall(room, before, this.nameOf(room, playerId), heard[0]);
     return ok("judged");
   }
 
-  private fastAnswer(room: Room, heard: string[]): Result<"judged" | "taken"> {
+  private fastAnswer(room: Room, heard: string[]): Result<AnswerOutcome> {
     const f = room.game.fast!;
     const q = f.pending[0];
     if (isPass(heard) && f.pending.length > 1) {
@@ -422,11 +475,19 @@ export class RoomStore {
       return passed.ok ? ok("judged") : passed;
     }
     const said = f.turn === 1 ? f.answers[0][q] : null;
-    const index = judge(f.questions[q], heard, f.questions[q].answers.map((_, i) => i === said));
+    // No time to ask in the Fast Round, so anything close counts.
+    const index = judge(f.questions[q], heard, f.questions[q].answers.map((_, i) => i === said))?.index ?? null;
     const repeated = index !== null && index === said;
     const result = this.updateGame(room.code, repeated ? { type: "fastDuplicate" } : { type: "fastAnswer", index });
     if (!result.ok) return result;
     return ok(repeated ? "taken" : "judged");
+  }
+
+  /** Whose phones may answer now. With a person hosting, not in the Fast Round: the host keeps up better. */
+  private maySpeak(room: Room, pub: PublicGameState): string[] {
+    const { mode, phoneAnswers } = room.auto;
+    if (mode === "paused" || (mode === "off" && (!phoneAnswers || pub.phase === "fastRound"))) return [];
+    return speakers(pub, room.players);
   }
 
   private nameOf(room: Room, playerId: string): string {
@@ -455,6 +516,7 @@ export class RoomStore {
     const found = this.autoTurn(code, turn);
     if (!found.ok) return found;
     const { room, pub } = found.data;
+    if (room.auto.mode === "off") return fail("The host decides that.");
     const open = deciding(pub, room.players);
     const kind = choice === "play" || choice === "pass" ? "playOrPass" : choice;
     if (open?.kind !== kind || !open.playerIds.includes(playerId)) return fail("That's not up to you right now.");
@@ -496,14 +558,14 @@ export class RoomStore {
   }
 
   private publicAuto(room: Room, pub: PublicGameState): PublicAuto {
-    const { mode, turnAt, talking, heard, beforeCall } = room.auto;
-    const base = { mode, heard, canUndoCall: beforeCall !== null && room.history.includes(beforeCall) };
-    if (mode !== "on") return { ...base, speakerIds: [], answerBy: null, listening: false, deciding: null };
+    const { mode, phoneAnswers, turnAt, talking, heard, beforeCall } = room.auto;
+    const speakerIds = this.maySpeak(room, pub);
+    const listening = talking?.seq === room.game.lastEvent.seq && talking.on;
+    const base = { mode, phoneAnswers, heard, speakerIds, listening, canUndoCall: beforeCall !== null && room.history.includes(beforeCall) };
+    if (mode !== "on") return { ...base, answerBy: null, deciding: null };
     return {
       ...base,
-      speakerIds: speakers(pub, room.players),
       answerBy: answerBy(room.game, turnAt),
-      listening: talking?.seq === room.game.lastEvent.seq && talking.on,
       deciding: deciding(pub, room.players),
     };
   }

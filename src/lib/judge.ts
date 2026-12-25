@@ -4,79 +4,12 @@
 // People don't say the exact words on the card: "um, my mom's cell phone" has
 // to count for "Phone". So both sides are boiled down to their important words
 // first, and each answer can list other wordings in accepted-answers.json.
-import accepted from "../data/accepted-answers.json";
+import similarWords from "../data/similar-words.json";
+import { ACCEPTED, keyWords, stem, WEAK_WORDS } from "./judgeWords";
 import { QUESTION_BANK, type Question } from "./questions";
-
-/** Other wordings that count, by question id and then by answer text. */
-export const ACCEPTED = accepted as Record<string, Record<string, string[]>>;
 
 /** Longest answer we look at. Anything longer isn't an answer. */
 export const MAX_SAID_LENGTH = 120;
-
-/** Words that don't change what an answer means. */
-const FILLER = new Set(
-  ("a an the um uh er erm hmm oh ok okay well so like maybe probably gonna going i id im ill ive you youre we they theyre he she it its is are was be been am " +
-    "my your his her their our us me them some any to of for on in at with and or that this these those would could say said think guess answer " +
-    "do does did just really very because survey says final lets let have has had got get gets getting dont please").split(" "),
-);
-
-/** Word forms that simple ending rules can't fix. */
-const IRREGULAR: Record<string, string> = {
-  ate: "eat", eaten: "eat", drank: "drink", slept: "sleep", asleep: "sleep", overslept: "sleep", oversleeping: "sleep",
-  ran: "run", sang: "sing", sung: "sing", bought: "buy", forgot: "forget", forgotten: "forget", lost: "lose", broke: "break", broken: "break",
-  fell: "fall", fallen: "fall", went: "go", gone: "go", told: "tell", took: "take", taken: "take", gave: "give", threw: "throw", thrown: "throw",
-  hid: "hide", hidden: "hide", wore: "wear", drove: "drive", driven: "drive", stole: "steal", stolen: "steal", spent: "spend", paid: "pay",
-  mice: "mouse", feet: "foot", teeth: "tooth", children: "kid", child: "kid", people: "person", men: "man", women: "woman", knives: "knife",
-  leaves: "leaf", dying: "die", lying: "lie", tying: "tie", tired: "tired", colour: "color", grey: "gray", humour: "humor",
-  mum: "mom", mommy: "mom", mother: "mom", father: "dad", daddy: "dad", television: "tv", telly: "tv", telephone: "phone", cellphone: "phone",
-  smartphone: "phone", iphone: "phone", mobile: "phone", cell: "phone", sofa: "couch", automobile: "car", grandmother: "grandma", granny: "grandma",
-  grandfather: "grandpa", photograph: "photo", picture: "photo", pic: "photo", washroom: "bathroom", restroom: "bathroom", garbage: "trash",
-  rubbish: "trash", soda: "pop", present: "gift", puppy: "dog", doggy: "dog", kitty: "cat", kitten: "cat", bike: "bicycle", bbq: "barbecue",
-  barbeque: "barbecue", veggy: "vegetable", veggie: "vegetable", tummy: "stomach", belly: "stomach", neighbour: "neighbor",
-};
-
-const NUMBERS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
-
-function stem(word: string): string {
-  if (IRREGULAR[word]) return IRREGULAR[word];
-  let w = word;
-  if (w.length > 4 && /ies?$/.test(w)) w = w.replace(/ies?$/, "y"); // "cookies", "cookie" and "candies"
-  else if (w.length > 4 && /(ch|sh|ss|x|zz)es$/.test(w)) w = w.slice(0, -2);
-  else if (w.length > 3 && w.endsWith("s") && !/(ss|us|is)$/.test(w)) w = w.slice(0, -1);
-  if (IRREGULAR[w]) return IRREGULAR[w];
-  for (const ending of ["ing", "ed"]) {
-    const base = w.slice(0, -ending.length);
-    // The rest must still look like a word: "singing" → "sing", but "ring" and "red" stay.
-    if (!w.endsWith(ending) || base.length < 3 || !/[aeiouy]/.test(base)) continue;
-    w = /([^aeiouls])\1$/.test(base) ? base.slice(0, -1) : base; // "hugging" → "hug"
-    break;
-  }
-  // "bake", "baking" and "baked" should all end up the same.
-  if (w.length > 3 && w.endsWith("e")) w = w.slice(0, -1);
-  return IRREGULAR[w] ?? w;
-}
-
-function plainWords(text: string): string[] {
-  return text
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "") // accents
-    .replace(/['’]/g, "")
-    .replace(/&/g, " and ")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim()
-    .split(" ")
-    .filter(Boolean)
-    .map((w) => NUMBERS[Number(w)] ?? w);
-}
-
-/** The important words of a phrase, in a standard form. */
-export function keyWords(text: string): string[] {
-  const words = plainWords(text);
-  const kept = words.filter((w) => !FILLER.has(w));
-  // "It's me!" is all filler: then keep everything rather than nothing.
-  return (kept.length ? kept : words).map(stem);
-}
 
 /** Every word the question bank uses. If someone said one of these, it's that word and not a typo. */
 let knownWords: Set<string> | undefined;
@@ -128,6 +61,36 @@ function score(said: string[], wording: string[]): number {
   return 0;
 }
 
+/** Words that mean the same, or a kind of it: "grizzly" for "bear". See scripts/build-similar-words.ts. */
+const SIMILAR = new Map(Object.entries(similarWords as Record<string, string>).map(([word, list]) => [word, new Set(list.split(" "))]));
+
+/** Everyday words the dictionary misses, or knows by another meaning. The answer's word first. */
+const EVERYDAY: Record<string, string[]> = {
+  flashlight: ["torch"], gas: ["petrol", "fuel"], electricity: ["hydro", "power"], power: ["hydro", "electricity"], toilet: ["loo", "john"],
+  bathroom: ["loo", "john", "toilet"], shoe: ["sneaker", "trainer", "runner"], drink: ["booze", "beverage"], alcohol: ["booze", "drink"],
+  music: ["tune", "song"], radio: ["tune", "music"], money: ["cash", "buck"], tv: ["telly", "netflix", "show"], phone: ["text", "scroll"],
+  kid: ["child", "son", "daughter", "toddler", "teenager"], sick: ["ill"], tired: ["sleepy", "exhausted"], cold: ["freezing", "chilly", "frigid"],
+  spouse: ["husband", "wife", "partner"], partner: ["husband", "wife", "spouse"], pop: ["coke", "pepsi", "sprite"], talk: ["chat", "conversation"],
+  scream: ["yell", "shout", "shriek", "holler"], yell: ["scream", "shout", "holler"], cry: ["weep", "sob", "bawl"], swear: ["cuss", "curse"],
+  bug: ["insect", "mosquito", "ant"], clean: ["tidy", "scrub", "wash"], weather: ["snow", "rain", "ice", "icy", "storm"], hot: ["warm"],
+  noise: ["sound", "loud", "noisy"], hide: ["conceal"], car: ["truck", "van", "vehicle"], garbage: ["trash"], trash: ["litter", "junk"],
+};
+const everyday = new Map(Object.entries(EVERYDAY).map(([word, list]) => [stem(word), new Set(list.map(stem))]));
+
+const alike = (said: string, answer: string) =>
+  sameWord(said, answer) || Boolean(SIMILAR.get(answer)?.has(said)) || Boolean(everyday.get(answer)?.has(said));
+
+/** Like `score`, but by meaning: how much of the wording's sense they covered, 0 to 1. */
+function closeness(said: string[], wording: string[]): number {
+  const strong = (list: string[]) => {
+    const kept = list.filter((w) => !WEAK_WORDS.has(w));
+    return kept.length ? kept : list;
+  };
+  const a = strong(said);
+  const b = strong(wording);
+  return b.filter((w) => a.some((s) => alike(s, w))).length / b.length;
+}
+
 /** Every wording that counts for an answer. "Hat / toque" is two of them. */
 function wordings(question: Question, index: number): string[][] {
   const { text } = question.answers[index];
@@ -135,23 +98,51 @@ function wordings(question: Question, index: number): string[][] {
 }
 
 /**
- * Finds the answer a player meant, or null if it's not on the board.
+ * How certain the judge is.
+ * - "sure": it's that answer, just said another way.
+ * - "likely": different words with the same meaning.
+ * - "unsure": only part of it fits. A person should decide.
+ */
+export type Certainty = "sure" | "likely" | "unsure";
+export interface Verdict {
+  index: number;
+  certainty: Certainty;
+}
+
+/** The answer with the highest score, if any is above zero. */
+function bestAnswer(
+  question: Question,
+  heard: string[],
+  taken: boolean[],
+  rate: (said: string[], wording: string[]) => number,
+): { index: number; score: number } | null {
+  let best: { index: number; score: number } | null = null;
+  heard.forEach((text, guess) => {
+    const said = keyWords(text.slice(0, MAX_SAID_LENGTH));
+    if (!said.length) return;
+    question.answers.forEach((_, index) => {
+      const raw = Math.max(...wordings(question, index).map((w) => rate(said, w)));
+      if (raw === 0) return;
+      const score = raw - guess * 0.02 - (taken[index] ? 0.01 : 0);
+      if (!best || score > best.score) best = { index, score };
+    });
+  });
+  return best;
+}
+
+/**
+ * Finds the answer a player meant, or null if nothing on the board is close.
  * `heard` is what the phone thinks they said, best guess first. Speech
  * recognition often gets it right on the second guess, so all of them count.
  * `taken` answers (already on the board) only win if nothing else fits as well.
  */
-export function judge(question: Question, heard: string[], taken: boolean[] = []): number | null {
-  let best: { index: number; score: number } | null = null;
-  heard.forEach((text, guess) => {
-    const said = keyWords(text.slice(0, MAX_SAID_LENGTH));
-    question.answers.forEach((_, index) => {
-      let s = Math.max(...wordings(question, index).map((w) => score(said, w)));
-      if (s === 0) return;
-      s -= guess * 0.02 + (taken[index] ? 0.01 : 0);
-      if (!best || s > best.score) best = { index, score: s };
-    });
-  });
-  return (best as { index: number } | null)?.index ?? null;
+export function judge(question: Question, heard: string[], taken: boolean[] = []): Verdict | null {
+  const exact = bestAnswer(question, heard, taken, score);
+  if (exact) return { index: exact.index, certainty: "sure" };
+  // Only the best guess here: loose matching on bad guesses finds things nobody said.
+  const close = bestAnswer(question, heard.slice(0, 1), taken, closeness);
+  if (!close || close.score < 0.45) return null;
+  return { index: close.index, certainty: close.score > 0.95 ? "likely" : "unsure" };
 }
 
 /** Did they pass instead of answering (in the Fast Round)? */

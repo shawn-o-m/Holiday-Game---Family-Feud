@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ACCEPTED, isPass, judge, keyWords } from "./judge";
+import { isPass, judge } from "./judge";
+import { ACCEPTED, keyWords } from "./judgeWords";
 import { QUESTION_BANK, type Question } from "./questions";
 
 const question = (answers: string[]): Question => ({
@@ -8,8 +9,13 @@ const question = (answers: string[]): Question => ({
   answers: answers.map((text, i) => ({ text, points: 30 - i })),
 });
 const said = (q: Question, ...heard: string[]) => {
-  const index = judge(q, heard);
-  return index === null ? null : q.answers[index].text;
+  const verdict = judge(q, heard);
+  return verdict?.certainty === "sure" ? q.answers[verdict.index].text : null;
+};
+/** The answer it came closest to, and how certain it is. */
+const verdict = (q: Question, heard: string) => {
+  const v = judge(q, [heard]);
+  return v && [q.answers[v.index].text, v.certainty];
 };
 const bank = (id: string) => QUESTION_BANK.find((q) => q.id === id)!;
 
@@ -51,8 +57,36 @@ describe("judge", () => {
 
   it("prefers an answer that's still hidden when both fit", () => {
     const q = question(["Christmas lights", "Traffic lights"]);
-    expect(judge(q, ["lights"], [true, false])).toBe(1);
-    expect(judge(q, ["christmas lights"], [true, false])).toBe(0); // clearly the one already up
+    expect(judge(q, ["lights"], [true, false])?.index).toBe(1);
+    expect(judge(q, ["christmas lights"], [true, false])?.index).toBe(0); // clearly the one already up
+  });
+
+  it("isn't certain about different words that mean the same, but knows they fit", () => {
+    expect(verdict(bank("q330"), "my billfold")).toEqual(["Wallet", "likely"]);
+    expect(verdict(bank("q297"), "a grizzly")).toEqual(["Bear", "likely"]);
+    expect(verdict(bank("q176"), "resign")).toEqual(["Quit job", "likely"]);
+  });
+
+  it("is unsure when only part of it fits", () => {
+    expect(verdict(bank("q244"), "my car is broken")).toEqual(["Shovel's broken", "unsure"]);
+  });
+
+  it("doesn't mix up short words that only look alike", () => {
+    expect(keyWords("wine")).not.toEqual(keyWords("winning"));
+    expect(keyWords("I hate it")).not.toEqual(keyWords("a hat"));
+    expect(keyWords("baking")).toEqual(keyWords("bake"));
+  });
+
+  it("keeps clearly wrong answers off the board", () => {
+    const wrong: [string, string[]][] = [
+      ["q008", ["basketball", "swimming", "tennis"]],
+      ["q016", ["poker", "hide and seek", "video games"]],
+      ["q065", ["chocolate", "peach", "steak"]],
+      ["q181", ["cow", "dog", "goldfish"]],
+      ["q271", ["I was hungry", "it was raining"]],
+      ["q354", ["laugh", "call mom"]],
+    ];
+    for (const [id, answers] of wrong) for (const answer of answers) expect(verdict(bank(id), answer), answer).toBeNull();
   });
 
   it("knows a pass", () => {

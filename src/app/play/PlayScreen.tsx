@@ -107,6 +107,9 @@ export function PlayScreen() {
     if (!result.ok) setError(result.error);
   };
 
+  // With a person hosting, answering on the phone is an extra: closed until a player opens it.
+  const [phonePad, setPhonePad] = useState(false);
+
   // Players keep looking at the TV, so don't let the phone fall asleep before their turn.
   useWakeLock();
 
@@ -192,9 +195,11 @@ export function PlayScreen() {
     const facingOffHere = state.players.some((p) => p.name === facingOff && p.connected);
     const iFaceOff = facingOff === null || facingOff === me?.name || !facingOffHere;
     const buzzerLive = game.buzz === null && game.faceoff.winner === null;
-    // With nobody hosting, players answer on their phones (once the TV has shown the last answer).
-    const iAnswer = state.auto.speakerIds.includes(playerId) && !beat;
+    // Players answer on their phones once the TV has shown the last answer. With a
+    // person hosting that's optional, so everything else stays as it was.
     const autoOn = state.auto.mode !== "off";
+    const maySpeak = state.auto.speakerIds.includes(playerId) && !beat;
+    const iAnswer = autoOn && maySpeak;
     const iAmUp = game.phase === "play" && game.controllingTeam === me?.team && game.upNext === me?.name;
     return (
       <main className="screen phone">
@@ -238,7 +243,12 @@ export function PlayScreen() {
           </p>
         )}
         {iAmUp && !autoOn && <p className="your-turn">You&apos;re up! Give your answer.</p>}
-        {iAnswer && (
+        {maySpeak && !autoOn && !phonePad && (
+          <button className="button button-secondary small" onClick={() => setPhonePad(true)}>
+            🎤 Too loud? Answer on your phone
+          </button>
+        )}
+        {(iAnswer || (maySpeak && phonePad)) && (
           <AnswerPad key={game.lastEvent.seq} state={state} playerId={playerId} turn={game.lastEvent.seq} />
         )}
         {!beat && <ChoicePad state={state} playerId={playerId} />}
@@ -283,7 +293,7 @@ export function PlayScreen() {
           ))}
         </div>
         {error && <p className="error">{error}</p>}
-        {me?.team && state.auto.mode !== "off" && <MicTest />}
+        {me?.team && (state.auto.mode !== "off" || state.auto.phoneAnswers) && <MicTest optional={state.auto.mode === "off"} />}
         {me?.team && <SelfieCard player={me} onSend={sendPhoto} draft={draft} setDraft={setDraft} />}
         <TeamColumns state={state} myPlayerId={playerId} />
       </main>

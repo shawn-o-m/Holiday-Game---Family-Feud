@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { hostLine } from "@/lib/hostScript";
 import { hostGuide } from "@/lib/hostGuide";
 import { FACEOFF_SECONDS_CHOICES, type Phase } from "@/lib/game";
-import type { HostAction, HostFastView, RoomState, TeamId } from "@/lib/protocol";
+import type { HostAction, HostFastView, HostSaid, RoomState, TeamId } from "@/lib/protocol";
 import { TEAM_IDS } from "@/lib/protocol";
 import type { Question } from "@/lib/questions";
 import { getSocket } from "@/lib/socket";
@@ -18,7 +18,7 @@ import { FAMILY_MODES, type FamilyMode } from "@/lib/familyQuestions";
 import { useFamilyQuestions } from "@/lib/familyStore";
 import { FastRoundHost } from "./FastRoundHost";
 import { Scoreboard } from "./GameBoard";
-import { AutoHostPanel, AutoHostSwitch } from "./AutoHostPanel";
+import { AutoHostPanel, AutoHostSwitch, PhoneAnswersSwitch, SaidCard } from "./AutoHostPanel";
 import { useSoundEnabled } from "./SoundButton";
 import { FaceoffClock } from "./ShowMoments";
 
@@ -41,10 +41,12 @@ export function HostControls({
   state,
   question,
   fastView = null,
+  said = null,
 }: {
   state: RoomState;
   question: Question | null;
   fastView?: HostFastView | null;
+  said?: HostSaid | null;
 }) {
   const { game } = state;
   const guide = hostGuide(state, useSoundEnabled());
@@ -171,7 +173,12 @@ export function HostControls({
         )}
       </section>
 
-      <AutoHostSwitch state={state} send={send} />
+      {game.phase === "lobby" && (
+        <>
+          <PhoneAnswersSwitch state={state} send={send} />
+          <AutoHostSwitch state={state} send={send} />
+        </>
+      )}
       {game.phase === "lobby" && <TeamNames state={state} send={send} />}
       {game.phase === "lobby" && <FamilyPicker state={state} send={send} />}
 
@@ -180,6 +187,7 @@ export function HostControls({
       {question && game.phase !== "lobby" && game.phase !== "gameOver" && game.phase !== "fastRound" && (
         <>
           <h2 className="prompt small">{question.prompt}</h2>
+          <SaidCard state={state} said={said} question={question} send={send} />
           <ol className="host-answers">
             {question.answers.map((answer, i) => {
               const shown = game.slots[i] !== null;
@@ -365,6 +373,8 @@ function MoreMenu({
           </div>
         </>
       )}
+      <PhoneAnswersSwitch state={state} send={send} />
+      <AutoHostSwitch state={state} send={send} />
       <p className="hint">Fix a score:</p>
       <label className="score-amount">
         Points

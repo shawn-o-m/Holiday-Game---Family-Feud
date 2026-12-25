@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { HostControls } from "@/components/HostControls";
 import { HostSpeaker } from "@/components/HostSpeaker";
 import { TeamColumns } from "@/components/TeamColumns";
-import type { HostFastView, RoomState } from "@/lib/protocol";
+import type { HostFastView, HostSaid, RoomState } from "@/lib/protocol";
 import type { Question } from "@/lib/questions";
 import { getSocket } from "@/lib/socket";
 
@@ -23,6 +23,7 @@ export default function HostPage() {
   const [error, setError] = useState<string | null>(null);
   const [question, setQuestion] = useState<Question | null>(null);
   const [fastView, setFastView] = useState<HostFastView | null>(null);
+  const [said, setSaid] = useState<HostSaid | null>(null);
 
   useEffect(() => {
     const socket = getSocket();
@@ -51,12 +52,14 @@ export default function HostPage() {
     socket.on("room:state", setState);
     socket.on("host:question", setQuestion);
     socket.on("host:fast", setFastView);
+    socket.on("host:said", setSaid);
     if (socket.connected) onConnect();
     return () => {
       socket.off("connect", onConnect);
       socket.off("room:state", setState);
       socket.off("host:question", setQuestion);
       socket.off("host:fast", setFastView);
+      socket.off("host:said", setSaid);
     };
   }, []);
 
@@ -111,7 +114,7 @@ export default function HostPage() {
       >
         {state.voice ? "🗣️ TV announcer reads the questions (tap to turn off)" : "🗣️ Turn on the TV announcer voice"}
       </button>
-      <HostControls state={state} question={question} fastView={fastView} />
+      <HostControls state={state} question={question} fastView={fastView} said={said} />
 
       <button className="button button-secondary small" onClick={startNewRoom}>
         Start a new room

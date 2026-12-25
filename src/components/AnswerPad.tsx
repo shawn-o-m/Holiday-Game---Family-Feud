@@ -1,7 +1,7 @@
 "use client";
 
-// The automatic host, on a player's phone: say your answer (or type it), and
-// choose play or pass. The server decides whether the answer is on the board.
+// Answering on a player's phone: say it (or type it). With a person hosting it's
+// an optional extra. With nobody hosting, players also choose play or pass here. The server decides whether the answer is on the board.
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { canListen, listen, type ListenProblem } from "@/lib/listen";
 import type { PlayerChoice, RoomState } from "@/lib/protocol";
@@ -19,7 +19,7 @@ const PROBLEMS: Record<ListenProblem, string> = {
 
 const ALREADY_SAID = "Player 1 already said that. Say another one!";
 
-type Step = { kind: "idle" } | { kind: "listening"; words: string | null } | { kind: "check"; guesses: string[] } | { kind: "sent" };
+type Step = { kind: "idle" } | { kind: "listening"; words: string | null } | { kind: "check"; guesses: string[] } | { kind: "sent" } | { kind: "host" };
 
 /**
  * `turn` is the event number this turn started with. Give the pad a new `key`
@@ -42,9 +42,11 @@ export function AnswerPad({ state, playerId, turn }: { state: RoomState; playerI
     setStep({ kind: "sent" });
     const result = await getSocket().emitWithAck("player:answer", { turn, heard });
     if (result.ok && result.data === "judged") return; // the board moves on, and so does this phone
+    if (result.ok && result.data === "host") return setStep({ kind: "host" });
     setStep({ kind: "idle" });
     setTyped("");
     if (!result.ok) setNote(result.error);
+    else if (result.data === "closer") setNote("You're close! Say it another way.");
     else setNote(fast ? ALREADY_SAID : `"${heard[0]}" is already on the board. Say another one!`);
   };
   // The countdown below sends whatever was heard, using the latest `send`.
@@ -90,7 +92,9 @@ export function AnswerPad({ state, playerId, turn }: { state: RoomState; playerI
   return (
     <section className="answer-pad" aria-live="polite">
       {fast && <h2 className="prompt small">{game.fast!.prompt}</h2>}
-      <p className="your-turn">{captain ? "Talk it over, then give your family's answer!" : "You're up! What's your answer?"}</p>
+      {auto.mode !== "off" && (
+        <p className="your-turn">{captain ? "Talk it over, then give your family's answer!" : "You're up! What's your answer?"}</p>
+      )}
 
       {step.kind === "idle" && (
         <>
@@ -152,6 +156,15 @@ export function AnswerPad({ state, playerId, turn }: { state: RoomState; playerI
         </>
       )}
 
+      {step.kind === "host" && (
+        <>
+          <p className="answer-heard">📱 Sent! The host is deciding…</p>
+          <button className="button button-secondary" onClick={() => setStep({ kind: "idle" })}>
+            Say something else
+          </button>
+        </>
+      )}
+
       {step.kind === "sent" && <p className="answer-heard">Survey says…</p>}
     </section>
   );
@@ -205,7 +218,7 @@ export function ChoicePad({ state, playerId }: { state: RoomState; playerId: str
 }
 
 /** In the lobby: try the microphone, so the "allow" pop-ups don't come up in the middle of a turn. */
-export function MicTest() {
+export function MicTest({ optional }: { optional: boolean }) {
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const stop = useRef<() => void>(undefined);
@@ -234,7 +247,15 @@ export function MicTest() {
   return (
     <section className="mic-test">
       <p>
-        <strong>No host today!</strong> When it&apos;s your turn, tap the microphone on this phone and say your answer.
+        {optional ? (
+          <>
+            <strong>Loud room?</strong> On your turn you can also say your answer into this phone. It&apos;s up to you.
+          </>
+        ) : (
+          <>
+            <strong>No host today!</strong> When it&apos;s your turn, tap the microphone on this phone and say your answer.
+          </>
+        )}
       </p>
       {canListen() ? (
         <button className="button button-secondary" onClick={test} disabled={busy}>

@@ -12,7 +12,7 @@ function room(overrides: Partial<RoomState["game"]>, players: RoomState["players
     welcomePlayedMs: null,
     welcomeSound: null,
     tv: { boards: 1, soundOn: 1 },
-    auto: { mode: "off", speakerIds: [], answerBy: null, listening: false, heard: null, deciding: null, canUndoCall: false },
+    auto: { mode: "off", phoneAnswers: true, speakerIds: [], answerBy: null, listening: false, heard: null, deciding: null, canUndoCall: false },
     players,
     teams: { A: { name: "Tinsel" }, B: { name: "Snowflake" } },
     game: { ...publicGame(createGame(), []), ...overrides },

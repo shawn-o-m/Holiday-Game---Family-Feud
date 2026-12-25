@@ -1,11 +1,64 @@
 "use client";
 
-// The host's screen when the game hosts itself. It never shows the answers,
-// so whoever set up the game can play too.
-import type { HostAction, RoomState } from "@/lib/protocol";
+// The host's controls for phone answers: the optional extra while a person
+// hosts, and the screen for when the game hosts itself. That one never shows
+// the answers, so whoever set up the game can play too.
+import type { HostAction, HostSaid, RoomState } from "@/lib/protocol";
+import type { Question } from "@/lib/questions";
 import { statusLine } from "@/lib/status";
 
 type Send = (action: HostAction, done?: string) => Promise<boolean>;
+
+/** While a person hosts: may players also send their answers from their phones? */
+export function PhoneAnswersSwitch({ state, send }: { state: RoomState; send: Send }) {
+  if (state.auto.mode !== "off") return null;
+  const on = state.auto.phoneAnswers;
+  return (
+    <button
+      className={`host-speaker ${on ? "on" : ""}`}
+      aria-pressed={on}
+      onClick={() => send({ type: "setPhoneAnswers", on: !on }, on ? "Phone answers are off" : "Phone answers are on")}
+    >
+      {on ? "📱 Players can also answer on their phones (tap to turn off)" : "📱 Let players also answer on their phones"}
+    </button>
+  );
+}
+
+/**
+ * While a person hosts: what a player said into their phone. If the game isn't
+ * certain, the host decides. If it is, this says what it did. It floats at the
+ * top of the screen, so the answer buttons never move under the host's thumb.
+ */
+export function SaidCard({ state, said, question, send }: { state: RoomState; said: HostSaid | null; question: Question; send: Send }) {
+  const { heard } = state.auto;
+  if (!said) {
+    if (heard?.seq !== state.game.lastEvent.seq || heard.text === null || state.game.lastEvent.type === "strike") return null;
+    return (
+      <p className="said-card said-note" role="status">
+        📱 {heard.name} said &ldquo;{heard.text}&rdquo;, and it&apos;s on the board. Not right? Tap Undo.
+      </p>
+    );
+  }
+  const closest = said.closest === null ? null : question.answers[said.closest];
+  return (
+    <section className="said-card" role="status">
+      <p>
+        📱 {said.name} said <strong>&ldquo;{said.text}&rdquo;</strong>
+      </p>
+      <p className="hint">{closest ? "Is that close enough?" : "I don't see a match. You decide: tap an answer below, or Strike."}</p>
+      {closest && (
+        <div className="answer-check">
+          <button className="button" onClick={() => send({ type: "reveal", index: said.closest! }, `Revealed "${closest.text}"`)}>
+            Count it as &ldquo;{closest.text}&rdquo;
+          </button>
+          <button className="button button-secondary" onClick={() => send({ type: "strike" }, "✕ Strike!")}>
+            No, strike
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
 
 /** Lets the game host itself. In the lobby, or any time later if the host wants to join in. */
 export function AutoHostSwitch({ state, send }: { state: RoomState; send: Send }) {
