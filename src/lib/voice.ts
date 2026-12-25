@@ -11,8 +11,21 @@ export const voiceLines = {
     return `We surveyed 100 people. ${count} on the board. ${prompt}`;
   },
   surveySays: "Survey says!",
+  timeUp: "Time's up!",
   steal: (team: string) => `${team}, huddle up! You have one answer to steal the points.`,
   award: (title: string) => `The award for ${title.toLowerCase()} goes to…`,
+  // With nobody hosting, the announcer also says whose turn it is and who won what.
+  buzzed: (player: string) => `${player}! What's your answer?`,
+  yourTurn: (player: string) => `${player}, what's your answer?`,
+  playOrPass: (team: string) => `${team} won the face-off. Will you play, or pass?`,
+  twoStrikes: (player: string) => `That's two strikes! ${player}, be careful.`,
+  roundWon: (team: string, points: number, stolen: boolean) => `${team} ${stolen ? "steals" : "wins"} ${points} points!`,
+  fastPlayer: (team: string, turn: 0 | 1) =>
+    turn === 0
+      ? `It's time for the Fast Round! ${team}, who's going first? Player two, leave the room, and no peeking!`
+      : `${team}, bring in player two!`,
+  fastReady: (player: string, seconds: number) => `${player}, you have ${seconds} seconds. Tap your phone when you're ready.`,
+  fastDone: (won: boolean, total: number) => (won ? `${total} points! You did it!` : `${total} points. So close!`),
   winner: (team: string | null) => (team ? `Congratulations, ${team}! You win!` : "It's a tie! What a game!"),
 };
 

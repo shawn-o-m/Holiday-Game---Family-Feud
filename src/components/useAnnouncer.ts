@@ -6,12 +6,41 @@
 import { useEffect, useRef } from "react";
 import { AWARD_REVEAL_MS, AWARD_TITLES } from "@/lib/awards";
 import { FIRST_QUESTION_MS } from "@/lib/opening";
+import { otherTeam } from "@/lib/game";
 import type { RoomState } from "@/lib/protocol";
 import type { Beat } from "@/lib/revealBeat";
+import { fastSeconds } from "@/lib/status";
 import { speak, stopSpeaking, voiceLines } from "@/lib/voice";
 
 /** How long the TV's round card covers the board, so the question is read after it. */
 const ROUND_CARD_MS = 2400;
+
+/** After "Survey says!", when the answer has been shown. */
+const AFTER_BEAT_MS = 2600;
+
+/** With nobody hosting: who's up next, or how the round ended. */
+function autoLine({ game, teams, auto }: RoomState): string | null {
+  // Someone is already talking into their phone: don't talk over them.
+  if (auto.mode !== "on" || auto.listening) return null;
+  const { turn, winner } = game.faceoff;
+  switch (game.phase) {
+    case "faceoff":
+      if (winner) return voiceLines.playOrPass(teams[winner].name);
+      return turn ? voiceLines.yourTurn(game.faceoffPlayers[turn] ?? teams[turn].name) : null;
+    case "play": {
+      const player = game.upNext ?? teams[game.controllingTeam!].name;
+      return game.strikes === 2 && game.lastEvent.type === "strike" ? voiceLines.twoStrikes(player) : voiceLines.yourTurn(player);
+    }
+    case "steal":
+      return voiceLines.steal(teams[otherTeam(game.controllingTeam!)].name);
+    case "roundOver": {
+      const r = game.roundResult;
+      return r && voiceLines.roundWon(teams[r.team].name, r.points, r.stolen);
+    }
+    default:
+      return null;
+  }
+}
 
 export function useAnnouncer(state: RoomState | null, soundOn: boolean, beat: Beat | null) {
   const on = Boolean(state?.voice) && soundOn;
@@ -48,11 +77,17 @@ export function useAnnouncer(state: RoomState | null, soundOn: boolean, beat: Be
       });
       return;
     }
+    const auto = state.auto.mode === "on";
     if (beat?.seq === event.seq) {
-      speak(voiceLines.surveySays);
+      const timedOut = auto && state.auto.heard?.seq === event.seq && state.auto.heard.text === null;
+      speak(timedOut ? voiceLines.timeUp : voiceLines.surveySays);
+      if (auto) {
+        later(AFTER_BEAT_MS, () => latest.current && autoLine(latest.current));
+        return;
+      }
       if (event.type === "strike" && game.phase === "steal" && game.controllingTeam) {
         const thieves = teams[game.controllingTeam === "A" ? "B" : "A"].name;
-        later(2600, () => voiceLines.steal(thieves));
+        later(AFTER_BEAT_MS, () => voiceLines.steal(thieves));
       }
       return;
     }
@@ -62,10 +97,34 @@ export function useAnnouncer(state: RoomState | null, soundOn: boolean, beat: Be
       later(AWARD_REVEAL_MS + 200, () => `${award.winner}!`);
       return;
     }
+    if (auto && event.type === "buzz" && game.buzz) {
+      speak(voiceLines.buzzed(game.buzz.name));
+      return;
+    }
+    if (auto && (event.type === "control" || event.type === "undo")) {
+      later(400, () => latest.current && autoLine(latest.current));
+      return;
+    }
+    const fast = game.fast;
+    if (auto && fast) {
+      const player = fast.players[fast.turn];
+      if (fast.stage === "pickPlayer") speak(voiceLines.fastPlayer(teams[fast.team].name, fast.turn));
+      else if (fast.stage === "ready" && player) speak(voiceLines.fastReady(player, fastSeconds(state)));
+      else if (fast.stage === "done") later(800, () => voiceLines.fastDone(fast.won, fast.total));
+      return;
+    }
     if (event.type === "end") {
       later(1800, () => voiceLines.winner(game.winner ? teams[game.winner].name : null));
     }
   }, [event, on, state, beat]);
+
+  // Quiet while a player talks into their phone, so it hears them and not the TV.
+  const listening = Boolean(state?.auto.listening);
+  useEffect(() => {
+    if (!listening) return;
+    clearTimeout(timer.current);
+    stopSpeaking();
+  }, [listening]);
 
   // Quiet when switched off, and when the board closes.
   useEffect(() => {

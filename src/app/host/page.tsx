@@ -90,7 +90,7 @@ export default function HostPage() {
           (<Link href="/tv" target="_blank">how?</Link>)
         </li>
         <li>Everyone scans the QR code on the TV, or goes to this site and taps &quot;Join a game&quot;.</li>
-        <li>When both teams are ready, tap Start. Keep this screen to yourself: it shows every answer!</li>
+        <li>When both teams are ready, tap Start. {state.auto.mode === "off" && "Keep this screen to yourself: it shows every answer!"}</li>
           </ol>
           <TeamColumns state={state} />
         </>

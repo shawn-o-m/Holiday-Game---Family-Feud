@@ -62,8 +62,22 @@ These are the familiar survey-game mechanics. Questions are written by us.
 ### How answers are judged
 Typing on a phone is messy ("sandwhich", "a sandwich", "subs"). For the MVP
 the **host decides**: the host's screen shows what the player said, and the host
-taps the matching answer or "strike". Later we can add automatic matching
-(spelling tolerance, synonyms) to help the host.
+taps the matching answer or "strike".
+
+**The game can also host itself** (the host turns it on in the lobby). Then:
+
+1. The player whose turn it is taps the microphone on their own phone and says
+   their answer, or types it. Their browser turns speech into text.
+2. The phone shows what it heard for 2.5 seconds, so a mishearing can be fixed.
+3. The server matches the text to the board (`src/lib/judge.ts`): filler words,
+   plurals and typing mistakes don't matter, and
+   `src/data/accepted-answers.json` lists other wordings for each answer. The
+   answers never leave the server.
+4. The server also makes the host's other moves on a timer
+   (`src/lib/autopilot.ts`): strikes when time runs out, leftover answers, the
+   next round, the awards and the Fast Round.
+
+The host's screen can pause the game, take back a wrong call or take over.
 
 ## 3. How it works: the screens
 

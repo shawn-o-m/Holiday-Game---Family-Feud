@@ -94,6 +94,31 @@ export interface PublicGameState {
   lastEvent: { seq: number; type: GameEventType; index?: number };
 }
 
+/** Who runs the game: a person ("off"), or the game itself ("on", or "paused" for a snack break). */
+export const AUTO_MODES = ["off", "on", "paused"] as const;
+export type AutoMode = (typeof AUTO_MODES)[number];
+
+/** Things a player can decide on their phone when nobody is hosting. */
+export const PLAYER_CHOICES = ["play", "pass", "fastPlayer", "fastStart"] as const;
+export type PlayerChoice = (typeof PLAYER_CHOICES)[number];
+
+/** The automatic host, as every screen sees it. With a person hosting, only `mode` matters. */
+export interface PublicAuto {
+  mode: AutoMode;
+  /** Whose phones may give the answer now (more than one only if the player's own phone dropped out). */
+  speakerIds: string[];
+  /** When they have to start answering by (server time, ms), or null when there's no clock. */
+  answerBy: number | null;
+  /** The speaker is talking (or typing) right now. */
+  listening: boolean;
+  /** The last answer and what the game heard (null: they ran out of time). `seq` is the event it caused. */
+  heard: { seq: number; name: string; text: string | null } | null;
+  /** Something players decide on their phones, and whose phones show it. */
+  deciding: { kind: "playOrPass" | "fastPlayer" | "fastStart"; playerIds: string[] } | null;
+  /** Can the last call be taken back? */
+  canUndoCall: boolean;
+}
+
 /** Everything a screen needs to draw itself. Sent whenever it changes. */
 export interface RoomState {
   code: string;
@@ -111,6 +136,7 @@ export interface RoomState {
   welcomeSound: "playing" | "failed" | null;
   /** TV boards watching this room, and how many have their sound on. */
   tv: { boards: number; soundOn: number };
+  auto: PublicAuto;
   game: PublicGameState;
 }
 
@@ -128,7 +154,11 @@ export type HostAction =
   // Stop the welcome and go back to the lobby.
   | { type: "cancelWelcome" }
   // Turn the TV's announcer voice on or off.
-  | { type: "setVoice"; on: boolean };
+  | { type: "setVoice"; on: boolean }
+  // Let the game host itself, pause it, or take over.
+  | { type: "setAuto"; mode: AutoMode }
+  // The automatic host got it wrong: go back to just before the last answer.
+  | { type: "undoCall" };
 
 /** Replies use this shape: either it worked, with data, or here's why not. */
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -156,6 +186,21 @@ export interface ClientToServerEvents {
   "host:action": (action: HostAction, reply: (result: Result<null>) => void) => void;
   /** A player hits their buzzer during the face-off. */
   "player:buzz": (reply: (result: Result<null>) => void) => void;
+  /**
+   * Automatic host: the player whose turn it is started (or stopped) talking.
+   * `turn` is the event number their screen shows, so late messages are ignored.
+   */
+  "player:listening": (args: { turn: number; on: boolean }) => void;
+  /**
+   * Automatic host: what the player said, as text, best guess first. The reply
+   * is "taken" if that answer is already on the board, so they can try again.
+   */
+  "player:answer": (
+    args: { turn: number; heard: string[] },
+    reply: (result: Result<"judged" | "taken">) => void,
+  ) => void;
+  /** Automatic host: play or pass, or stepping up for the Fast Round. */
+  "player:choose": (args: { turn: number; choice: PlayerChoice }, reply: (result: Result<null>) => void) => void;
   /** The host asks every TV board in the room to play a test sound. */
   "host:soundCheck": () => void;
   /** A player cheers ("Good answer!", a clap...). Limited to one a second per player. */

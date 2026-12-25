@@ -3,7 +3,7 @@ import type { RoomState, TeamId } from "@/lib/protocol";
 import type { Beat } from "@/lib/revealBeat";
 import { statusLine } from "@/lib/status";
 import { PlayerPhoto, TurnPhoto } from "./PlayerPhotos";
-import { answerCount, Spotlight, StealHuddle } from "./ShowMoments";
+import { answerCount, hasHeard, Heard, Spotlight, StealHuddle } from "./ShowMoments";
 
 /** The TV board always shows 8 slots, like a real game-show board; unused ones stay blank. */
 const BOARD_SLOTS = 8;
@@ -49,11 +49,15 @@ export function GameBoard({ state, beat = null, showTurn = false }: GameBoardPro
   return (
     <div className="game-board">
       <Scoreboard state={state} />
-      <p className="round-label">
-        {game.suddenDeath ? "Sudden death" : `Round ${game.round}`}
-        {game.multiplier > 1 && ` · ${game.multiplier === 2 ? "Double" : "Triple"} points`}
-        {` · ${answerCount(game.slots.length)}`}
-      </p>
+      {hasHeard(state) && !beat ? (
+        <Heard state={state} />
+      ) : (
+        <p className="round-label">
+          {game.suddenDeath ? "Sudden death" : `Round ${game.round}`}
+          {game.multiplier > 1 && ` · ${game.multiplier === 2 ? "Double" : "Triple"} points`}
+          {` · ${answerCount(game.slots.length)}`}
+        </p>
+      )}
       <h2 className="prompt">{game.prompt}</h2>
 
       <div className="board-row">
@@ -100,7 +104,8 @@ export function GameBoard({ state, beat = null, showTurn = false }: GameBoardPro
 
       {beat && (
         <div key={beat.seq} className="survey-says" aria-live="polite">
-          Survey says…
+          {hasHeard(state) && <Heard state={state} />}
+          {hasHeard(state) && state.auto.heard!.text === null ? "Time's up!" : "Survey says…"}
         </div>
       )}
 

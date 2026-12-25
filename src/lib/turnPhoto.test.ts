@@ -16,6 +16,7 @@ const room = (game: Partial<PublicGameState>): RoomState => ({
   welcomePlayedMs: null,
   welcomeSound: null,
   tv: { boards: 1, soundOn: 1 },
+    auto: { mode: "off", speakerIds: [], answerBy: null, listening: false, heard: null, deciding: null, canUndoCall: false },
   game: { ...publicGame(createGame(), []), faceoffPlayers: { A: "Ann", B: "Bob" }, ...game },
 });
 const faceoff = (turn: "A" | "B" | null) => ({ turn, winner: null, clockEndsAt: null, misses: 0 });

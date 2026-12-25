@@ -47,6 +47,21 @@ ones. Real surveys have more one-off answers, so these may total as little as 70
 to someone else, and this repo is public. The rest of ProtoQA was collected from TV show fan sites, so
 only use its `dev.crowdsourced.jsonl` file.
 
+## Other wordings for the automatic host
+
+When the game hosts itself, it has to know that "mobile" means "Phone".
+[`src/data/accepted-answers.json`](../src/data/accepted-answers.json) lists the
+other wordings that count, by question id and answer:
+
+```json
+"q125": {"Casserole":["hot dish","lasagna"],"Drinks":["pop","wine"]}
+```
+
+Plurals, word endings and small words like "a" or "my" are handled already, so
+only add different words. If you change an answer's text in the question bank,
+change it here too (a test checks). Family questions written in the app have no
+such list, so for those players need to say the words on the card.
+
 ## Tips for good questions
 
 - Ask about people, not facts. "Name an excuse for not answering a phone call" gets a table talking.

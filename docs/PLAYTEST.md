@@ -24,6 +24,11 @@ Run through it once with the real TV, the host's device and two phones.
       The #1 answer gets a bigger sting.
 - [ ] **Strikes.** Three strikes: the buzzer, a big ✕, then the "ooh" and the steal.
 - [ ] **Cheers.** A phone taps "Good answer!": it floats up on the TV with applause.
+- [ ] **The game hosts itself (optional).** In the lobby, tap "Let the game host
+      itself". Every phone taps "Test my microphone" **twice** and allows the
+      pop-ups. In the game, the player whose turn it is taps the microphone and
+      says an answer: the TV shows what it heard, then the ding or the ✕.
+      Try a wrong answer, then "Wrong call? Take it back" on the host screen.
 - [ ] **Undo.** Tap Undo on the host screen: the last step is taken back.
 - [ ] **Reload.** Reload the TV page in the middle of a round. It comes back to
       the same game (tap to start the show again for sound).
@@ -58,6 +63,9 @@ Run through it once with the real TV, the host's device and two phones.
 | A yellow "Lost the connection" banner | Wait a few seconds; it reconnects by itself. If it doesn't, reload the page. |
 | "A new version of the game is available" | Someone merged a change. Reload the page. If the game was lost, start a new room. |
 | The TV is silent | Check the host screen's TV status. Tap the TV screen, and check the TV's own volume. |
+| The game hosts itself and misjudged an answer | Host: "Wrong call? Take it back". The player answers again in other words. |
+| A phone can't hear its player | Type the answer in the box under the microphone. On an iPhone, also check that Settings lets Safari use the microphone, and that Dictation or Siri is on. |
+| Nobody can get the automatic host to work | Host: "Take over as host". The game carries on from the same spot with the normal host buttons. |
 | A wrong answer was revealed, or the wrong team got points | Host: Undo, or More → adjust the score. |
 | Someone wants their selfie gone | On their phone: "Remove" under their photo. All selfies are deleted when the game ends. |
 | A phone can't buzz | Only that round's face-off players can buzz. The TV shows who is up. |
