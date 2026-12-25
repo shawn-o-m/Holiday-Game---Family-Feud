@@ -15,7 +15,8 @@ describe("musicFor", () => {
   });
 
   it("swaps the lobby theme for the host's welcome when the show starts", () => {
-    expect(musicFor(view(createGame()), true)).toEqual({ kind: "hostIntro" });
+    expect(musicFor(view(createGame()), "welcome")).toEqual({ kind: "hostIntro" });
+    expect(musicFor(view(createGame()), "walkOn")).toEqual({ kind: "walkOn" });
   });
 
   it("plays the victory song when the game is over", () => {

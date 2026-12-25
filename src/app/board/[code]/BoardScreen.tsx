@@ -18,6 +18,7 @@ import { useBoardSounds } from "@/components/useBoardSounds";
 import { useHostVoice } from "@/components/useHostVoice";
 import { useRevealBeat } from "@/components/useRevealBeat";
 import { TeamColumns } from "@/components/TeamColumns";
+import { WalkOnStage } from "@/components/WalkOn";
 import type { RoomState } from "@/lib/protocol";
 import { getSocket } from "@/lib/socket";
 import { enableSound, isSoundBlocked, isSoundEnabled, playSoundCheck } from "@/lib/sound";
@@ -171,6 +172,8 @@ export function BoardScreen({ code }: { code: string }) {
       </div>
       <TeamColumns state={state} size="large" />
       {state.welcomePlayedMs !== null && <Welcome />}
+      {state.walkOn && <WalkOnStage key={state.walkOn.id} state={state} walkOn={state.walkOn} />}
+      {state.walkOn && <CheerOverlay soundOn={soundOn} />}
       {micBadge}
       {startScreen}
       {!state.hostConnected && <p className="hint">Waiting for the host to reconnect…</p>}

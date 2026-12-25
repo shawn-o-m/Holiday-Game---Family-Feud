@@ -4,7 +4,7 @@
 // their phones, and the TV shows it floating up with a sound, like a studio
 // audience. Laughs also decide the funniest miss award (see lib/awards.ts).
 import { useEffect, useRef, useState } from "react";
-import type { Cheer, CheerKind } from "@/lib/protocol";
+import { CHEERS, type Cheer, type CheerKind } from "@/lib/protocol";
 import { getSocket } from "@/lib/socket";
 import { playApplause, playOoh } from "@/lib/sound";
 
@@ -15,8 +15,8 @@ const LABELS: Record<CheerKind, string> = {
   haha: "😂 Ha ha!",
 };
 
-/** The cheer buttons on a phone. */
-export function CheerBar() {
+/** The cheer buttons on a phone. `kinds` picks which ones fit the moment. */
+export function CheerBar({ kinds = CHEERS }: { kinds?: readonly CheerKind[] }) {
   const [cooling, setCooling] = useState(false);
   const send = (kind: CheerKind) => {
     if (cooling) return;
@@ -28,7 +28,7 @@ export function CheerBar() {
   };
   return (
     <div className="cheer-bar" aria-label="Cheer">
-      {(Object.keys(LABELS) as CheerKind[]).map((kind) => (
+      {kinds.map((kind) => (
         <button key={kind} className={`cheer-button cheer-${kind}`} onClick={() => send(kind)} disabled={cooling}>
           {LABELS[kind]}
         </button>

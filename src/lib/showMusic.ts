@@ -4,11 +4,12 @@
 // The intro music isn't here: it's a one-off that starts with round 1.
 import type { PublicGameState } from "./protocol";
 
-export type MusicChoice = { kind: "hostIntro" } | { kind: "theme" } | { kind: "winner" } | { kind: "clock"; endsAt: number } | null;
+export type MusicChoice = { kind: "hostIntro" } | { kind: "walkOn" } | { kind: "theme" } | { kind: "winner" } | { kind: "clock"; endsAt: number } | null;
 
-/** `welcoming`: the host's recorded welcome is playing before round 1. */
-export function musicFor(game: PublicGameState, welcoming = false): MusicChoice {
-  if (game.phase === "lobby" && welcoming) return { kind: "hostIntro" };
+/** Before round 1, `opening` says whether the host's recorded welcome or a player's walk-on is happening. */
+export function musicFor(game: PublicGameState, opening: "welcome" | "walkOn" | null = null): MusicChoice {
+  if (game.phase === "lobby" && opening === "walkOn") return { kind: "walkOn" };
+  if (game.phase === "lobby" && opening === "welcome") return { kind: "hostIntro" };
   if (game.phase === "lobby") return { kind: "theme" };
   if (game.phase === "gameOver") return { kind: "winner" };
   // The steal huddle gets the ticking clock too.

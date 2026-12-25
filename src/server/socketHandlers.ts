@@ -14,6 +14,7 @@ import { AUTO_MODES, CHEERS, PLAYER_CHOICES, TEAM_IDS, type AutoMode, type Playe
 import { parseMicSignal } from "../lib/micSignal";
 import { RoomStore } from "../lib/rooms";
 import { serverVersion } from "../lib/version";
+import { parseEntrance } from "../lib/walkOn";
 
 /** What the server remembers about each connected screen. */
 interface SocketData {
@@ -43,6 +44,7 @@ export function parseHostAction(input: unknown): HostAction | null {
     case "startGame":
     case "playWelcome":
     case "cancelWelcome":
+    case "startWalkOns":
     case "clearBuzz":
     case "strike":
     case "nextRound":
@@ -65,6 +67,12 @@ export function parseHostAction(input: unknown): HostAction | null {
         : null;
     case "setVoice":
       return typeof raw.on === "boolean" ? { type: "setVoice", on: raw.on } : null;
+    case "setWalkOns":
+      return typeof raw.on === "boolean" ? { type: "setWalkOns", on: raw.on } : null;
+    case "nextWalkOn":
+      return Number.isInteger(raw.id) ? { type: "nextWalkOn", id: raw.id as number } : null;
+    case "clearNickname":
+      return typeof raw.playerId === "string" ? { type: "clearNickname", playerId: raw.playerId } : null;
     case "setAuto":
       return AUTO_MODES.includes(raw.mode as AutoMode) ? { type: "setAuto", mode: raw.mode as AutoMode } : null;
     case "setPhoneAnswers":
@@ -217,6 +225,17 @@ export function registerSocketHandlers(io: GameServer, store: RoomStore = new Ro
       if (result.ok) broadcast(code);
     });
 
+    socket.on("player:setWalkOn", (args, reply) => {
+      const { code, role, playerId } = socket.data;
+      if (role !== "player" || !code || !playerId) {
+        return reply({ ok: false, error: "Join a room first." });
+      }
+      const nickname = typeof args?.nickname === "string" ? args.nickname : "";
+      const result = store.setWalkOn(code, playerId, nickname, parseEntrance(args?.entrance));
+      reply(result);
+      if (result.ok) broadcast(code);
+    });
+
     socket.on("player:setPhoto", (args, reply) => {
       const { code, role, playerId } = socket.data;
       if (role !== "player" || !code || !playerId) {
@@ -327,11 +346,12 @@ export function registerSocketHandlers(io: GameServer, store: RoomStore = new Ro
     });
   });
 
-  // When a host's welcome ends, round 1 starts by itself, and automatic hosts
+  // When a host's welcome ends, the players walk on and round 1 starts by itself, and automatic hosts
   // make their next move. The server keeps the time, so it still happens if
   // the host's phone has gone to sleep.
   const ticks = setInterval(() => {
     store.finishWelcomes().forEach(broadcast);
+    store.runWalkOns().forEach(broadcast);
     store.runAutoHosts().forEach(broadcast);
   }, TICK_MS);
   ticks.unref();

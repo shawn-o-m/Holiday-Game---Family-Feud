@@ -4,6 +4,7 @@
 import { AWARD_TITLES } from "./awards";
 import { otherTeam } from "./game";
 import type { RoomState, TeamId } from "./protocol";
+import { walkOnLine } from "./walkOn";
 
 export function hostLine(state: RoomState): string | null {
   const { game, teams, players } = state;
@@ -13,6 +14,8 @@ export function hostLine(state: RoomState): string | null {
 
   switch (game.phase) {
     case "lobby": {
+      // The TV calls the names, unless it can't.
+      if (state.walkOn) return state.voice && state.tv.soundOn > 0 ? null : walkOnLine(state);
       // The recorded welcome says hello for the host.
       if (state.tv.soundOn > 0 || state.welcomePlayedMs !== null) return null;
       const ready = players.some((p) => p.team === "A") && players.some((p) => p.team === "B");

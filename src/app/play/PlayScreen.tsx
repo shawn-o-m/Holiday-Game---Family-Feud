@@ -10,16 +10,21 @@ import { FaceoffClock } from "@/components/ShowMoments";
 import { PhoneBoard, Scoreboard } from "@/components/GameBoard";
 import { useRevealBeat } from "@/components/useRevealBeat";
 import { SelfieCard, type SelfieDraft } from "@/components/SelfieCard";
+import { WalkOnCard, WalkOnNotice } from "@/components/WalkOnCard";
 import type { LookId } from "@/lib/looks";
+import type { EntranceId } from "@/lib/walkOn";
 import { TeamColumns } from "@/components/TeamColumns";
 import { enableSound, playBuzzIn } from "@/lib/sound";
 import { CheerBar } from "@/components/Cheers";
 import { statusLine } from "@/lib/status";
-import type { RoomState, TeamId } from "@/lib/protocol";
+import type { Result, RoomState, TeamId } from "@/lib/protocol";
 import { TEAM_IDS } from "@/lib/protocol";
 import { getSocket } from "@/lib/socket";
 
 const STORAGE_KEY = "hfo-player";
+
+const patientSocket = () => getSocket().timeout(8000);
+type PatientSocket = ReturnType<typeof patientSocket>;
 
 interface SavedPlayer {
   code: string;
@@ -116,25 +121,37 @@ export function PlayScreen() {
   // The selfie being dressed up. Kept here so it isn't lost if the game starts meanwhile.
   const [draft, setDraft] = useState<SelfieDraft | null>(null);
 
-  // Sends (or, with null, removes) this player's selfie. Returns what went wrong, if anything.
-  const sendPhoto = async (photo: string | null, look?: LookId): Promise<string | null> => {
+  // Sends one of this player's choices. Returns what went wrong, if anything.
+  const sendAsMe = async (step: (socket: PatientSocket) => Promise<Result<null>>, failed: string): Promise<string | null> => {
     const saved = loadSaved();
     if (!saved) return "Join a room first.";
     // Phones often drop the connection while the camera app is open. Joining
     // again first (as the same player) makes sure the server knows who this is.
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const socket = getSocket().timeout(8000);
+        const socket = patientSocket();
         const joined = await socket.emitWithAck("player:join", saved);
         if (!joined.ok) return joined.error;
-        const result = await socket.emitWithAck("player:setPhoto", { photo, look });
+        const result = await step(socket);
         return result.ok ? null : result.error;
       } catch {
         // Timed out or lost the connection: try once more.
       }
     }
-    return "Couldn't send your photo. Check your connection and try again.";
+    return failed;
   };
+
+  /** With null, removes the selfie. */
+  const sendPhoto = (photo: string | null, look?: LookId) =>
+    sendAsMe(
+      (socket) => socket.emitWithAck("player:setPhoto", { photo, look }),
+      "Couldn't send your photo. Check your connection and try again.",
+    );
+  const sendWalkOn = (nickname: string, entrance: EntranceId | null) =>
+    sendAsMe(
+      (socket) => socket.emitWithAck("player:setWalkOn", { nickname, entrance }),
+      "Couldn't save that. Check your connection and try again.",
+    );
 
   // Buzz the phone when it becomes this player's turn (face-off, answering, or the Fast Round).
   const me = state?.players.find((p) => p.id === playerId);
@@ -280,6 +297,12 @@ export function PlayScreen() {
       <main className="screen phone">
         <p className="eyebrow">Room {state.code}</p>
         <h1>Hi, {me?.name}! 👋</h1>
+        {state.walkOn && (
+          <>
+            <WalkOnNotice walkOn={state.walkOn} players={state.players} playerId={playerId} />
+            <CheerBar kinds={["clap", "haha"]} />
+          </>
+        )}
         <p className="hint">{me?.team ? "You can switch teams until the game starts." : "Pick your team:"}</p>
         <div className="team-buttons">
           {TEAM_IDS.map((team) => (
@@ -295,6 +318,7 @@ export function PlayScreen() {
         {error && <p className="error">{error}</p>}
         {me?.team && (state.auto.mode !== "off" || state.auto.phoneAnswers) && <MicTest optional={state.auto.mode === "off"} />}
         {me?.team && <SelfieCard player={me} onSend={sendPhoto} draft={draft} setDraft={setDraft} />}
+        {me?.team && state.walkOns && <WalkOnCard player={me} players={state.players} onSave={sendWalkOn} />}
         <TeamColumns state={state} myPlayerId={playerId} />
       </main>
     );

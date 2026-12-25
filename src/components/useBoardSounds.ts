@@ -1,7 +1,8 @@
 "use client";
 
 // Plays the right sound when something happens in the game, and the music:
-// the theme in the lobby, the host's welcome when the show starts, the intro at round 1, the clock in the Fast Round
+// the theme in the lobby, the host's welcome when the show starts,
+// each player's walk-on tune, the intro at round 1, the clock in the Fast Round
 // and the victory song at the end. Used by the TV board.
 import { useEffect, useRef } from "react";
 import { AWARD_REVEAL_MS } from "@/lib/awards";
@@ -23,11 +24,14 @@ import {
   playRoundStart,
   playStrike,
   playTopAnswer,
+  playWalkOn,
   stopMusic,
 } from "@/lib/sound";
 
 /** How long the game-over fanfare plays before the victory song starts. */
 const WINNER_MUSIC_DELAY_MS = 3500;
+/** Later than this, a walk-on tune would run into the next one. */
+const WALK_ON_LATE_MS = 800;
 
 export function useBoardSounds(state: RoomState | null, soundOn: boolean, beat: Beat | null = null, onWelcome?: (playing: boolean) => void) {
   const lastSeq = useRef<number | null>(null);
@@ -39,7 +43,7 @@ export function useBoardSounds(state: RoomState | null, soundOn: boolean, beat: 
 
   // Music. Declared before the sound effects so that, when the game starts,
   // the lobby theme stops first and then the intro can begin.
-  const choice = state ? musicFor(state.game, state.welcomePlayedMs !== null) : null;
+  const choice = state ? musicFor(state.game, state.walkOn ? "walkOn" : state.welcomePlayedMs !== null ? "welcome" : null) : null;
   const musicKind = choice?.kind ?? null;
   // When the welcome started, on this device's own clock.
   const playedMs = state?.welcomePlayedMs ?? null;
@@ -73,8 +77,24 @@ export function useBoardSounds(state: RoomState | null, soundOn: boolean, beat: 
       });
       return;
     }
+    if (musicKind === "walkOn") return; // see below
     playMusic(musicKind, clockEnd ? { endsAt: clockEnd } : {});
   }, [musicKind, clockEnd, soundOn]);
+
+  // Each player's walk-on tune, once.
+  const walkOn = state?.walkOn ?? null;
+  const walkOnId = walkOn?.id ?? null;
+  const latestWalkOn = useRef(walkOn);
+  useEffect(() => {
+    latestWalkOn.current = walkOn;
+  });
+  useEffect(() => {
+    const now = latestWalkOn.current;
+    if (!soundOn || walkOnId === null || !now) return;
+    // A TV that was reloaded halfway through waits for the next player.
+    if (now.playedMs > WALK_ON_LATE_MS) return stopMusic();
+    playWalkOn(now.entrance, now.ms / 1000);
+  }, [walkOnId, soundOn]);
 
   // Sound effects: one per new game event.
   useEffect(() => {

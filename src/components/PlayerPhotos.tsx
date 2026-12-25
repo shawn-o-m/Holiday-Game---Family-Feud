@@ -63,8 +63,8 @@ export function PlayerPhoto({ player, size = "small" }: { player: PublicPlayer |
   );
 }
 
-/** On the winner screen everyone gets a spot: their selfie, or their initial if they skipped it. */
-export function WinnerPhoto({ player }: { player: PublicPlayer }) {
+/** Where everyone gets a spot (walk-ons, the winner screen): their selfie, or their initial if they skipped it. */
+export function PlayerPortrait({ player }: { player: PublicPlayer }) {
   const photo = usePlayerPhoto(player);
   if (photo) return <PlayerPhoto player={player} size="big" />;
   return (
@@ -81,7 +81,8 @@ export function TurnPhoto({ state }: { state: RoomState }) {
   const turn = turnPhoto(state);
   const photo = usePlayerPhoto(turn?.player);
   if (!turn || !photo) return null;
-  const { title } = LOOKS[photo.look];
+  // Their own nickname, or else their costume's name.
+  const title = turn.player.nickname ?? LOOKS[photo.look].title;
   return (
     <div className={`turn-photo team-${turn.player.team}`} style={{ animationDelay: `${turn.delayMs}ms` }}>
       <PlayerPhoto player={turn.player} size="big" />
