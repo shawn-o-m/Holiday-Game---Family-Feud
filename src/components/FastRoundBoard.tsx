@@ -37,6 +37,9 @@ export function FastRoundBoard({ state, compact = false, showTurn = false }: Pro
         </p>
       )}
 
+      {/* With nobody hosting, nobody reads the question out loud, so show it. */}
+      {!compact && state.auto.mode !== "off" && fast.prompt && <p className="fast-prompt">{fast.prompt}</p>}
+
       <div className="fast-columns">
         {[0, 1].map((p) => (
           <div key={p} className={`fast-column ${fast.turn === p && fast.stage !== "done" ? "current" : ""}`}>

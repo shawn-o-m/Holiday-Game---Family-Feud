@@ -907,6 +907,7 @@ a.button {
 
 .score-amount,
 .team-name-field {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
@@ -917,6 +918,7 @@ a.button {
 .score-amount input,
 .team-name-field input,
 .team-name-field select {
+  min-width: 0;
   padding: 0.6rem 0.75rem;
   border-radius: 0.5rem;
   border: 1px solid rgba(169, 184, 204, 0.4);
@@ -1089,6 +1091,9 @@ a.button {
   top: 50%;
   transform: translate(-50%, -50%);
   z-index: 30;
+  width: max-content;
+  max-width: 92vw;
+  text-align: center;
   padding: 1.25rem 3rem;
   border-radius: 999px;
   background: var(--gold);
@@ -2631,4 +2636,150 @@ html:has(.board) {
   .winning-face {
     animation: none;
   }
+}
+
+/* ---------- Automatic host ---------- */
+
+.answer-pad,
+.mic-test {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 1rem;
+  border: 2px solid var(--gold);
+  border-radius: 1rem;
+  background: var(--bg-accent);
+  text-align: center;
+}
+
+.mic-test {
+  border-color: var(--muted);
+}
+
+.mic-button {
+  width: 100%;
+  padding: 1.4rem 1rem;
+  font-size: 1.5rem;
+}
+
+.answer-clock {
+  color: var(--gold);
+  font-weight: 700;
+}
+
+.answer-note {
+  font-weight: 600;
+}
+
+.answer-heard {
+  font-size: 1.4rem;
+}
+
+.answer-heard.listening,
+.listening-now {
+  animation: listening 1.2s ease-in-out infinite;
+}
+
+@keyframes listening {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.answer-type {
+  display: flex;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.answer-type .button {
+  flex: none;
+  width: auto;
+  min-width: 0;
+  padding: 0.7rem 1.1rem;
+}
+
+.answer-type input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.7rem 0.9rem;
+  border: 2px solid var(--muted);
+  border-radius: 0.75rem;
+  background: var(--bg);
+  color: var(--text);
+  /* Below 16px, iPhones zoom the page in when you tap the box. */
+  font-size: 1.05rem;
+}
+
+.answer-check {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+}
+
+.auto-switch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: center;
+}
+
+/* What the player said, in the place of the round label (and big during "Survey says…"). */
+.heard {
+  color: var(--gold);
+  font-size: clamp(1.1rem, 2vw, 1.8rem);
+  line-height: 1.2;
+  text-align: center;
+}
+
+.survey-says .heard {
+  margin-bottom: 0.5rem;
+  max-width: 80vw;
+  color: inherit;
+  font-size: 0.55em;
+}
+
+.fast-prompt {
+  font-size: clamp(1.2rem, 2.8vw, 2.4rem);
+  font-weight: 700;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .answer-heard.listening,
+  .listening-now {
+    animation: none;
+  }
+}
+
+/* A phone answer that needs the host's decision. */
+.said-card {
+  position: fixed;
+  top: 0.5rem;
+  left: 50%;
+  z-index: 25;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  width: min(94vw, 32rem);
+  padding: 0.9rem;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+  border: 3px solid var(--gold);
+  border-radius: 1rem;
+  background: var(--bg-accent);
+  font-size: 1.2rem;
+  text-align: center;
+}
+
+.said-card.said-note {
+  display: block;
+  border-width: 2px;
+  font-size: 1rem;
+  pointer-events: none;
 }

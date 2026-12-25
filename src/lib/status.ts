@@ -1,10 +1,18 @@
 // One sentence describing what's happening, shared by the TV and phones.
+import { FAST_EXTRA_SECONDS } from "./autopilot";
+import { FAST_SECONDS } from "./fastRound";
 import type { RoomState } from "./protocol";
 import { otherTeam } from "./game";
+
+/** How long the current Fast Round player gets. */
+export const fastSeconds = ({ game, auto }: RoomState): number =>
+  FAST_SECONDS[game.fast?.turn ?? 0] + (auto.mode === "off" ? 0 : FAST_EXTRA_SECONDS);
 
 export function statusLine(state: RoomState): string {
   const { game, teams } = state;
   const name = (team: "A" | "B") => teams[team].name;
+
+  if (state.auto.mode === "paused" && game.phase !== "lobby") return "⏸️ The game is paused. Back in a minute!";
 
   switch (game.phase) {
     case "lobby":
@@ -45,7 +53,7 @@ export function statusLine(state: RoomState): string {
             ? `Fast Round for ${name(f.team)}! Who goes first?`
             : `Player 2 for ${name(f.team)}, step up! (Player 1, no hints!)`;
         case "ready":
-          return `${player}, get ready: ${f.turn === 0 ? 20 : 25} seconds on the clock.`;
+          return `${player}, get ready: ${fastSeconds(state)} seconds on the clock.`;
         case "answering":
           return `${player} is answering…`;
         case "reveal":

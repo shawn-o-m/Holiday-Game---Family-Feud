@@ -40,7 +40,7 @@ export interface FastRound {
 
 export type FastAction =
   | { type: "fastPickPlayer"; name: string }
-  | { type: "fastStartClock"; now: number }
+  | { type: "fastStartClock"; now: number; extraSeconds?: number }
   | { type: "fastAnswer"; index: number | null }
   | { type: "fastDuplicate" }
   | { type: "fastPass" }
@@ -109,7 +109,7 @@ export function applyFastAction(f: FastRound, action: FastAction): Result<{ fast
 
     case "fastStartClock": {
       if (s.stage !== "ready") return fail("Pick the player first.");
-      s.clockEndsAt = action.now + FAST_SECONDS[s.turn] * 1000;
+      s.clockEndsAt = action.now + (FAST_SECONDS[s.turn] + (action.extraSeconds ?? 0)) * 1000;
       s.stage = "answering";
       return ok("fastClock");
     }

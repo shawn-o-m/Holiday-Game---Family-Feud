@@ -10,7 +10,7 @@ import type {
 } from "../lib/protocol";
 import { AWARD_KINDS, type AwardKind } from "../lib/awards";
 import { FAMILY_MODES, parseFamilyQuestions, type FamilyMode } from "../lib/familyQuestions";
-import { CHEERS, TEAM_IDS } from "../lib/protocol";
+import { AUTO_MODES, CHEERS, PLAYER_CHOICES, TEAM_IDS, type AutoMode, type PlayerChoice } from "../lib/protocol";
 import { RoomStore } from "../lib/rooms";
 import { serverVersion } from "../lib/version";
 
@@ -48,6 +48,7 @@ export function parseHostAction(input: unknown): HostAction | null {
     case "newGame":
     case "skipQuestion":
     case "undo":
+    case "undoCall":
     case "fastStartClock":
     case "fastDuplicate":
     case "fastPass":
@@ -63,6 +64,10 @@ export function parseHostAction(input: unknown): HostAction | null {
         : null;
     case "setVoice":
       return typeof raw.on === "boolean" ? { type: "setVoice", on: raw.on } : null;
+    case "setAuto":
+      return AUTO_MODES.includes(raw.mode as AutoMode) ? { type: "setAuto", mode: raw.mode as AutoMode } : null;
+    case "setPhoneAnswers":
+      return typeof raw.on === "boolean" ? { type: "setPhoneAnswers", on: raw.on } : null;
     case "renameTeam":
       return isTeam(raw.team) && typeof raw.name === "string"
         ? { type: "renameTeam", team: raw.team, name: raw.name }
@@ -97,7 +102,8 @@ export function parseHostAction(input: unknown): HostAction | null {
 }
 
 export const ROOM_IDLE_LIMIT_MS = 2 * 60 * 60 * 1000; // 2 hours
-const WELCOME_CHECK_MS = 250;
+/** How often to check whether a welcome has ended or an automatic host has something to do. */
+const TICK_MS = 250;
 const CLEANUP_EVERY_MS = 60 * 1000; // 1 minute
 
 export function registerSocketHandlers(io: GameServer, store: RoomStore = new RoomStore()) {
@@ -113,6 +119,7 @@ export function registerSocketHandlers(io: GameServer, store: RoomStore = new Ro
     io.to(code).emit("room:state", state);
     io.to(hostRoom(code)).emit("host:question", store.getHostQuestion(code));
     io.to(hostRoom(code)).emit("host:fast", store.getHostFast(code));
+    io.to(hostRoom(code)).emit("host:said", store.getHostSaid(code));
   };
 
   // A socket only belongs to one room. Leave the old one before joining a new one.
@@ -239,6 +246,35 @@ export function registerSocketHandlers(io: GameServer, store: RoomStore = new Ro
       if (result.ok) broadcast(code);
     });
 
+    // Players can answer on their own phones, and decide things when nobody is hosting.
+    socket.on("player:listening", (args) => {
+      const { code, role, playerId } = socket.data;
+      if (role !== "player" || !code || !playerId) return;
+      if (store.setTalking(code, playerId, Number(args?.turn), Boolean(args?.on))) broadcast(code);
+    });
+
+    socket.on("player:answer", (args, reply) => {
+      const { code, role, playerId } = socket.data;
+      if (role !== "player" || !code || !playerId) {
+        return reply({ ok: false, error: "Join a room first." });
+      }
+      const heard = Array.isArray(args?.heard) ? args.heard.filter((text) => typeof text === "string") : [];
+      const result = store.answer(code, playerId, Number(args?.turn), heard);
+      reply(result);
+      if (result.ok) broadcast(code);
+    });
+
+    socket.on("player:choose", (args, reply) => {
+      const { code, role, playerId } = socket.data;
+      if (role !== "player" || !code || !playerId) {
+        return reply({ ok: false, error: "Join a room first." });
+      }
+      if (!PLAYER_CHOICES.includes(args?.choice as PlayerChoice)) return reply({ ok: false, error: "Unknown choice." });
+      const result = store.choose(code, playerId, Number(args.turn), args.choice);
+      reply(result);
+      if (result.ok) broadcast(code);
+    });
+
     socket.on("host:soundCheck", () => {
       const { code, role } = socket.data;
       if (role !== "host" || !code) return;
@@ -269,10 +305,14 @@ export function registerSocketHandlers(io: GameServer, store: RoomStore = new Ro
     });
   });
 
-  // When a host's welcome ends, round 1 starts by itself. The server keeps the
-  // time, so it still happens if the host's phone has gone to sleep.
-  const welcomes = setInterval(() => store.finishWelcomes().forEach(broadcast), WELCOME_CHECK_MS);
-  welcomes.unref();
+  // When a host's welcome ends, round 1 starts by itself, and automatic hosts
+  // make their next move. The server keeps the time, so it still happens if
+  // the host's phone has gone to sleep.
+  const ticks = setInterval(() => {
+    store.finishWelcomes().forEach(broadcast);
+    store.runAutoHosts().forEach(broadcast);
+  }, TICK_MS);
+  ticks.unref();
 
   const cleanup = setInterval(() => {
     store.clearFinishedPhotos().forEach(broadcast);
@@ -285,7 +325,7 @@ export function registerSocketHandlers(io: GameServer, store: RoomStore = new Ro
 
   const stop = () => {
     clearInterval(cleanup);
-    clearInterval(welcomes);
+    clearInterval(ticks);
   };
   return { store, stop };
 }

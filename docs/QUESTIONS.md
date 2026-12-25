@@ -28,7 +28,10 @@ Each one looks like this:
   gave odd answers that didn't make the board).
 - **top answer**: **60 points or less**. Above that, everyone says it and the face-off is over.
 
-Family questions written in the app are held to looser rules: 3 to 8 answers, any total up to 100.
+For words that aren't listed, the game falls back on a dictionary of similar
+words (`src/data/similar-words.json`, from [WordNet](https://wordnet.princeton.edu/),
+free to use with credit). `scripts/build-similar-words.ts` says how to rebuild it.
+Those are less certain, so the host gets the final say. Family questions written in the app are held to looser rules: 3 to 8 answers, any total up to 100.
 
 ## Where the points come from
 
@@ -46,6 +49,21 @@ ones. Real surveys have more one-off answers, so these may total as little as 70
 **Don't copy questions from the TV show, fan sites or board games.** Their questions and answers belong
 to someone else, and this repo is public. The rest of ProtoQA was collected from TV show fan sites, so
 only use its `dev.crowdsourced.jsonl` file.
+
+## Other wordings for phone answers
+
+When a player answers on their phone, the game has to know that "mobile" means "Phone".
+[`src/data/accepted-answers.json`](../src/data/accepted-answers.json) lists the
+other wordings that count, by question id and answer:
+
+```json
+"q125": {"Casserole":["hot dish","lasagna"],"Drinks":["pop","wine"]}
+```
+
+Plurals, word endings and small words like "a" or "my" are handled already, so
+only add different words. If you change an answer's text in the question bank,
+change it here too (a test checks). Family questions written in the app have no
+such list, so for those players need to say the words on the card.
 
 ## Tips for good questions
 

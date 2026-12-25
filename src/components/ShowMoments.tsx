@@ -159,21 +159,53 @@ export function FaceoffClock({ endsAt }: { endsAt: number | null }) {
  */
 export function StealHuddle({ state }: { state: RoomState }) {
   const seconds = useCountdown(state.game.stealEndsAt);
+  const captain = state.auto.mode === "on" && state.players.find((p) => p.id === state.auto.speakerIds[0])?.name;
   const thieves: TeamId = state.game.controllingTeam === "A" ? "B" : "A";
   if (seconds === null) return null;
   return (
     <div className={`steal-huddle team-${thieves}`} aria-live="polite">
-      <span className="steal-huddle-title">🕵️ {state.teams[thieves].name}, huddle up!</span>
-      <span className={`steal-huddle-clock ${seconds <= 5 ? "urgent" : ""}`}>{seconds === 0 ? "Time!" : seconds}</span>
+      <span className="steal-huddle-title">🕵️ {state.teams[thieves].name}, huddle up!{captain && ` ${captain} answers`}</span>
+      {state.auto.mode === "on" && state.auto.listening ? (
+        <span className="listening-now">🎤 Listening…</span>
+      ) : (
+        <span className={`steal-huddle-clock ${seconds <= 5 ? "urgent" : ""}`}>{seconds === 0 ? "Time!" : seconds}</span>
+      )}
       <span className="steal-huddle-hint">One answer steals {state.game.bank * state.game.multiplier} points</span>
     </div>
+  );
+}
+
+/** Did the latest event come from something a player said on their phone (or didn't say in time)? */
+export const hasHeard = ({ auto, game }: RoomState) => auto.heard?.seq === game.lastEvent.seq;
+
+/** What the game heard, so everyone can see why it was right or wrong. */
+export function Heard({ state }: { state: RoomState }) {
+  const { heard } = state.auto;
+  if (!heard) return null;
+  return (
+    <p key={heard.seq} className="heard" aria-live="polite">
+      {heard.text === null ? (
+        <>⏱️ {heard.name ? `${heard.name} ran` : "They ran"} out of time</>
+      ) : (
+        <>
+          {heard.name}: <strong>&ldquo;{heard.text}&rdquo;</strong>
+        </>
+      )}
+    </p>
   );
 }
 
 /** Who is answering right now, shown on the TV under the board. */
 export function Spotlight({ state }: { state: RoomState }) {
   const { game, teams } = state;
-  const clock = game.phase === "faceoff" ? <FaceoffClock endsAt={game.faceoff.clockEndsAt} /> : null;
+  const clock =
+    state.auto.mode === "off" ? (
+      game.phase === "faceoff" && <FaceoffClock endsAt={game.faceoff.clockEndsAt} />
+    ) : state.auto.listening ? (
+      <span className="listening-now">is answering…</span>
+    ) : (
+      <FaceoffClock endsAt={state.auto.answerBy} />
+    );
   let text: string | null = null;
   let team: "A" | "B" | null = null;
   if (game.phase === "faceoff" && !game.faceoff.winner) {

@@ -3,6 +3,8 @@
 // The phone screen: join with a room code and name, then pick a team.
 // Rendered only in the browser (see page.tsx), because it reads localStorage.
 import { useEffect, useState, type FormEvent } from "react";
+import { AnswerPad, ChoicePad, MicTest } from "@/components/AnswerPad";
+import { useWakeLock } from "@/components/TvTools";
 import { FastRoundBoard } from "@/components/FastRoundBoard";
 import { FaceoffClock } from "@/components/ShowMoments";
 import { PhoneBoard, Scoreboard } from "@/components/GameBoard";
@@ -105,6 +107,12 @@ export function PlayScreen() {
     if (!result.ok) setError(result.error);
   };
 
+  // With a person hosting, answering on the phone is an extra: closed until a player opens it.
+  const [phonePad, setPhonePad] = useState(false);
+
+  // Players keep looking at the TV, so don't let the phone fall asleep before their turn.
+  useWakeLock();
+
   // The selfie being dressed up. Kept here so it isn't lost if the game starts meanwhile.
   const [draft, setDraft] = useState<SelfieDraft | null>(null);
 
@@ -168,7 +176,9 @@ export function PlayScreen() {
         <p className="eyebrow">
           {me?.name} · {me?.team ? state.teams[me.team].name : "Watching"}
         </p>
-        {myTurn && <p className="your-turn">You&apos;re up! Listen to the host.</p>}
+        {state.auto.mode === "off" && myTurn && <p className="your-turn">You&apos;re up! Listen to the host.</p>}
+        <AnswerPad key={state.game.lastEvent.seq} state={state} playerId={playerId} turn={state.game.lastEvent.seq} />
+        <ChoicePad state={state} playerId={playerId} />
         <FastRoundBoard state={state} compact />
         {!myTurn && <CheerBar />}
       </main>
@@ -182,8 +192,14 @@ export function PlayScreen() {
     // The server only accepts a buzz from this round's face-off player, so
     // everyone else sees who is up instead of a buzzer that would fail.
     const facingOff = me?.team ? game.faceoffPlayers[me.team] : null;
-    const iFaceOff = facingOff === null || facingOff === me?.name;
+    const facingOffHere = state.players.some((p) => p.name === facingOff && p.connected);
+    const iFaceOff = facingOff === null || facingOff === me?.name || !facingOffHere;
     const buzzerLive = game.buzz === null && game.faceoff.winner === null;
+    // Players answer on their phones once the TV has shown the last answer. With a
+    // person hosting that's optional, so everything else stays as it was.
+    const autoOn = state.auto.mode !== "off";
+    const maySpeak = state.auto.speakerIds.includes(playerId) && !beat;
+    const iAnswer = autoOn && maySpeak;
     const iAmUp = game.phase === "play" && game.controllingTeam === me?.team && game.upNext === me?.name;
     return (
       <main className="screen phone">
@@ -194,14 +210,16 @@ export function PlayScreen() {
         {game.prompt && <h2 className="prompt small">{game.prompt}</h2>}
 
         {/* The buzzer comes first, right under the question, so it's easy to find. */}
-        {game.phase === "faceoff" && !game.faceoff.winner && me?.team && iFaceOff && (
+        {game.phase === "faceoff" && !game.faceoff.winner && me?.team && iFaceOff && !iAnswer && (
           <div className="buzzer-zone">
             {/* Once the buzz is used up, players answer in turn: the other side after the
                 first answer, or the next teammates after a pair both miss. */}
             {game.faceoff.turn && game.faceoff.turn !== game.buzz?.team ? (
               <p className="your-turn">
                 {game.faceoff.turn === me.team
-                  ? "Your turn: say your answer out loud!"
+                  ? autoOn
+                    ? "Get ready, you're next!"
+                    : "Your turn: say your answer out loud!"
                   : `${game.faceoffPlayers[game.faceoff.turn] ?? "The other team"} is answering…`}
               </p>
             ) : (
@@ -224,7 +242,16 @@ export function PlayScreen() {
             {facingOff} is facing off for your team. No shouting out answers!
           </p>
         )}
-        {iAmUp && <p className="your-turn">You&apos;re up! Give your answer.</p>}
+        {iAmUp && !autoOn && <p className="your-turn">You&apos;re up! Give your answer.</p>}
+        {maySpeak && !autoOn && !phonePad && (
+          <button className="button button-secondary small" onClick={() => setPhonePad(true)}>
+            🎤 Too loud? Answer on your phone
+          </button>
+        )}
+        {(iAnswer || (maySpeak && phonePad)) && (
+          <AnswerPad key={game.lastEvent.seq} state={state} playerId={playerId} turn={game.lastEvent.seq} />
+        )}
+        {!beat && <ChoicePad state={state} playerId={playerId} />}
 
         <PhoneBoard state={state} beat={beat} />
         <p className="status-banner">{statusLine(state)}</p>
@@ -266,6 +293,7 @@ export function PlayScreen() {
           ))}
         </div>
         {error && <p className="error">{error}</p>}
+        {me?.team && (state.auto.mode !== "off" || state.auto.phoneAnswers) && <MicTest optional={state.auto.mode === "off"} />}
         {me?.team && <SelfieCard player={me} onSend={sendPhoto} draft={draft} setDraft={setDraft} />}
         <TeamColumns state={state} myPlayerId={playerId} />
       </main>

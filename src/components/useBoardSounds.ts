@@ -145,8 +145,12 @@ export function useBoardSounds(state: RoomState | null, soundOn: boolean, beat: 
   }, [event, phase, round, hasBuzz, soundOn, beat]);
 
   // A buzzer when a clock runs out: the face-off answer clock, the steal huddle or the Fast Round clock.
+  // The automatic host gives a strike when time is up, which makes its own sound.
+  const autoHost = state !== null && state.auto.mode !== "off";
   const clockEndsAt =
-    state?.game.phase === "faceoff"
+    autoHost && state.game.phase !== "fastRound"
+      ? null
+      : state?.game.phase === "faceoff"
       ? state.game.faceoff.clockEndsAt
       : state?.game.phase === "steal"
         ? state.game.stealEndsAt

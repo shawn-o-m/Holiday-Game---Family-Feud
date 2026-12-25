@@ -94,6 +94,55 @@ export interface PublicGameState {
   lastEvent: { seq: number; type: GameEventType; index?: number };
 }
 
+/** Who runs the game: a person ("off"), or the game itself ("on", or "paused" for a snack break). */
+export const AUTO_MODES = ["off", "on", "paused"] as const;
+export type AutoMode = (typeof AUTO_MODES)[number];
+
+/** Things a player can decide on their phone when nobody is hosting. */
+export const PLAYER_CHOICES = ["play", "pass", "fastPlayer", "fastStart"] as const;
+export type PlayerChoice = (typeof PLAYER_CHOICES)[number];
+
+/**
+ * Answers from players' phones, as every screen sees it. With a person hosting
+ * (`mode` "off") phones are an optional extra. Otherwise they run the game.
+ */
+export interface PublicAuto {
+  mode: AutoMode;
+  /** With a person hosting: may players send answers from their phones? The host can switch this off. */
+  phoneAnswers: boolean;
+  /** Whose phones may give the answer now (more than one only if the player's own phone dropped out). */
+  speakerIds: string[];
+  /** When they have to start answering by (server time, ms), or null when there's no clock. */
+  answerBy: number | null;
+  /** The speaker is talking (or typing) right now. */
+  listening: boolean;
+  /** The last answer and what the game heard (null: they ran out of time). `seq` is the event it caused. */
+  heard: { seq: number; name: string; text: string | null } | null;
+  /** Something players decide on their phones, and whose phones show it. */
+  deciding: { kind: "playOrPass" | "fastPlayer" | "fastStart"; playerIds: string[] } | null;
+  /** Can the last call be taken back? */
+  canUndoCall: boolean;
+}
+
+/** What happened to a phone answer. */
+export type AnswerOutcome =
+  /** Decided: the board moves on. */
+  | "judged"
+  /** Already on the board: say another one. */
+  | "taken"
+  /** A person is hosting, and they decide this one. */
+  | "host"
+  /** Nobody is hosting and it was close: say it another way. */
+  | "closer";
+
+/** With a person hosting: an answer from a phone that needs their decision. Only the host gets this. */
+export interface HostSaid {
+  name: string;
+  text: string;
+  /** The board answer that comes closest, or null if none do. */
+  closest: number | null;
+}
+
 /** Everything a screen needs to draw itself. Sent whenever it changes. */
 export interface RoomState {
   code: string;
@@ -111,6 +160,7 @@ export interface RoomState {
   welcomeSound: "playing" | "failed" | null;
   /** TV boards watching this room, and how many have their sound on. */
   tv: { boards: number; soundOn: number };
+  auto: PublicAuto;
   game: PublicGameState;
 }
 
@@ -128,7 +178,13 @@ export type HostAction =
   // Stop the welcome and go back to the lobby.
   | { type: "cancelWelcome" }
   // Turn the TV's announcer voice on or off.
-  | { type: "setVoice"; on: boolean };
+  | { type: "setVoice"; on: boolean }
+  // Let the game host itself, pause it, or take over.
+  | { type: "setAuto"; mode: AutoMode }
+  // While hosting: let players send answers from their phones, or not.
+  | { type: "setPhoneAnswers"; on: boolean }
+  // The automatic host got it wrong: go back to just before the last answer.
+  | { type: "undoCall" };
 
 /** Replies use this shape: either it worked, with data, or here's why not. */
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -156,6 +212,20 @@ export interface ClientToServerEvents {
   "host:action": (action: HostAction, reply: (result: Result<null>) => void) => void;
   /** A player hits their buzzer during the face-off. */
   "player:buzz": (reply: (result: Result<null>) => void) => void;
+  /**
+   * The player whose turn it is started (or stopped) talking.
+   * `turn` is the event number their screen shows, so late messages are ignored.
+   */
+  "player:listening": (args: { turn: number; on: boolean }) => void;
+  /**
+   * What the player said into their phone, as text, best guess first.
+   */
+  "player:answer": (
+    args: { turn: number; heard: string[] },
+    reply: (result: Result<AnswerOutcome>) => void,
+  ) => void;
+  /** Automatic host: play or pass, or stepping up for the Fast Round. */
+  "player:choose": (args: { turn: number; choice: PlayerChoice }, reply: (result: Result<null>) => void) => void;
   /** The host asks every TV board in the room to play a test sound. */
   "host:soundCheck": () => void;
   /** A player cheers ("Good answer!", a clap...). Limited to one a second per player. */
@@ -174,6 +244,8 @@ export interface ServerToClientEvents {
   "host:question": (question: Question | null) => void;
   /** Only sent to the host during the Fast Round: every question and answer given so far. */
   "host:fast": (fast: HostFastView | null) => void;
+  /** Only sent to the host: a phone answer waiting for their decision, or null. */
+  "host:said": (said: HostSaid | null) => void;
   /** The host asked the TV to play a test sound. */
   "room:soundCheck": () => void;
   /** A player's selfie. Only sent to the TV boards and to that player's own phone. */
