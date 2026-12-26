@@ -41,7 +41,10 @@ export interface PublicPlayer {
   entrance: EntranceId | null;
 }
 
-/** A player's selfie: a small square JPEG, as a data URL, and the look they put on it. */
+/** The host's selfie is kept with the players' ones, under this id. (Player ids are long and random.) */
+export const HOST_ID = "host";
+
+/** A player's (or the host's) selfie: a small square JPEG, as a data URL, and the look they put on it. */
 export interface PlayerPhoto {
   playerId: string;
   version: number;
@@ -159,7 +162,12 @@ export interface WalkOn {
   /** "3 of 8". */
   number: number;
   total: number;
-  /** The first of their family, so the announcer also says the family's name. */
+  /**
+   * Before a family's first player: the host's character is introducing the
+   * whole family. `playerId` is who comes on after that.
+   */
+  introducing: boolean;
+  /** The first of a family that wasn't introduced, so the announcer also says the family's name. */
   firstOfTeam: boolean;
   /** How long it lasts, and how much of it has gone by (ms). */
   ms: number;
@@ -171,6 +179,8 @@ export interface RoomState {
   code: string;
   teams: Record<TeamId, { name: string }>;
   players: PublicPlayer[];
+  /** The host's optional selfie, in the same form as a player's `photo`. */
+  host: { id: typeof HOST_ID; photo: number | null };
   hostConnected: boolean;
   /** Does the TV's announcer voice read questions and call "Survey says!"? */
   voice: boolean;
@@ -261,6 +271,15 @@ export interface ClientToServerEvents {
   ) => void;
   /** Automatic host: play or pass, or stepping up for the Fast Round. */
   "player:choose": (args: { turn: number; choice: PlayerChoice }, reply: (result: Result<null>) => void) => void;
+  /**
+   * The host adds, retakes or (with null) removes their optional selfie. It
+   * carries the hostToken because phones often drop the connection while the
+   * camera is open, and then this can arrive before "host:resume".
+   */
+  "host:setPhoto": (
+    args: { code: string; hostToken: string; photo: string | null; look?: LookId },
+    reply: (result: Result<null>) => void,
+  ) => void;
   /** The host asks every TV board in the room to play a test sound. */
   "host:soundCheck": () => void;
   /** Connecting the host's microphone to a TV: from the host to one TV (`to`) or to all of them (null), and back. */
@@ -292,7 +311,7 @@ export interface ServerToClientEvents {
   "room:soundCheck": () => void;
   /** Connecting the host's microphone. Only sent between the host and the TV boards. */
   "mic:signal": (args: { from: string; signal: MicSignal }) => void;
-  /** A player's selfie. Only sent to the TV boards and to that player's own phone. */
+  /** A selfie. Only sent to the TV boards and to the device of the player (or host) it belongs to. */
   "room:photo": (photo: PlayerPhoto) => void;
   /** Someone cheered. Not part of the room state: it's a moment, not something to remember. */
   "room:cheer": (cheer: Cheer) => void;

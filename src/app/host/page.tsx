@@ -6,20 +6,24 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { HostControls } from "@/components/HostControls";
 import { HostMicButton } from "@/components/HostMicButton";
+import { HostSelfie } from "@/components/HostSelfie";
 import { HostSpeaker } from "@/components/HostSpeaker";
+import { PhotoProvider } from "@/components/PlayerPhotos";
 import { TeamColumns } from "@/components/TeamColumns";
 import type { HostFastView, HostSaid, RoomState } from "@/lib/protocol";
 import type { Question } from "@/lib/questions";
+import { forgetHost, loadHost, saveHost } from "@/lib/savedHost";
 import { getSocket } from "@/lib/socket";
 
-const STORAGE_KEY = "hfo-host";
-
-interface SavedHost {
-  code: string;
-  hostToken: string;
+export default function HostPage() {
+  return (
+    <PhotoProvider>
+      <HostScreen />
+    </PhotoProvider>
+  );
 }
 
-export default function HostPage() {
+function HostScreen() {
   const [state, setState] = useState<RoomState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [question, setQuestion] = useState<Question | null>(null);
@@ -32,19 +36,18 @@ export default function HostPage() {
     const createRoom = async () => {
       const result = await socket.emitWithAck("host:create");
       if (!result.ok) return setError(result.error);
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(result.data));
+      saveHost(result.data);
     };
 
     // Runs on first connect and after every reconnect (e.g. laptop slept),
     // so the host always gets back into their room.
     const onConnect = async () => {
       setError(null);
-      const saved = sessionStorage.getItem(STORAGE_KEY);
+      const saved = loadHost();
       if (saved) {
-        const { code, hostToken } = JSON.parse(saved) as SavedHost;
-        const result = await socket.emitWithAck("host:resume", { code, hostToken });
+        const result = await socket.emitWithAck("host:resume", saved);
         if (result.ok) return;
-        sessionStorage.removeItem(STORAGE_KEY); // room expired: start fresh
+        forgetHost(); // room expired: start fresh
       }
       await createRoom();
     };
@@ -66,11 +69,11 @@ export default function HostPage() {
 
   const startNewRoom = async () => {
     if (state && state.game.phase !== "lobby" && !window.confirm("End this game and start a new room?")) return;
-    sessionStorage.removeItem(STORAGE_KEY);
+    forgetHost();
     setState(null);
     const result = await getSocket().emitWithAck("host:create");
     if (!result.ok) return setError(result.error);
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(result.data));
+    saveHost(result.data);
   };
 
   if (error) return <main className="screen"><p className="error">{error}</p></main>;
@@ -115,6 +118,7 @@ export default function HostPage() {
       >
         {state.voice ? "🗣️ TV announcer reads the questions (tap to turn off)" : "🗣️ Turn on the TV announcer voice"}
       </button>
+      {state.game.phase === "lobby" && <HostSelfie key={`selfie-${state.code}`} state={state} />}
       <HostControls state={state} question={question} fastView={fastView} said={said} />
 
       <button className="button button-secondary small" onClick={startNewRoom}>

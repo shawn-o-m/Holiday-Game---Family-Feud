@@ -4,9 +4,9 @@
 // nickname and their name. Each entrance style has its own colors and moves,
 // all in CSS (see "walk-ons" in globals.css).
 import type { CSSProperties } from "react";
-import type { RoomState, WalkOn } from "@/lib/protocol";
+import type { RoomState, TeamId, WalkOn } from "@/lib/protocol";
 import type { EntranceId } from "@/lib/walkOn";
-import { PlayerPortrait } from "./PlayerPhotos";
+import { HostInCorner, HostPortrait, PlayerPhoto, PlayerPortrait } from "./PlayerPhotos";
 
 /** What flies around the stage. */
 const PIECES: Record<EntranceId, string[]> = {
@@ -21,10 +21,33 @@ const PIECES: Record<EntranceId, string[]> = {
 };
 const PIECE_COUNT = 14;
 
+/** The host's character introduces a whole family, before its players walk on one by one. */
+function FamilyWelcome({ state, team }: { state: RoomState; team: TeamId }) {
+  const roster = state.players.filter((p) => p.team === team);
+  return (
+    <div className={`walk-on family-welcome team-${team}`} aria-live="polite">
+      <HostPortrait state={state} />
+      <div className="family-welcome-bubble">
+        <p className="eyebrow">Please welcome</p>
+        <p className="family-welcome-name">{state.teams[team].name}</p>
+        <ul className={`family-intro-players ${roster.length > 10 ? "many crowd" : roster.length > 6 ? "many" : ""}`}>
+          {roster.map((p, i) => (
+            <li key={p.id} style={{ animationDelay: `${1 + i * 0.2}s` }}>
+              <PlayerPhoto player={p} />
+              {p.name}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
 /** Render it with a `key` per walk-on, so every entrance starts from the top. */
 export function WalkOnStage({ state, walkOn }: { state: RoomState; walkOn: WalkOn }) {
   const player = state.players.find((p) => p.id === walkOn.playerId);
   if (!player?.team) return null;
+  if (walkOn.introducing) return <FamilyWelcome state={state} team={player.team} />;
   const pieces = PIECES[walkOn.entrance];
   return (
     <div className={`walk-on enter-${walkOn.entrance} team-${player.team}`} aria-live="polite">
@@ -59,6 +82,7 @@ export function WalkOnStage({ state, walkOn }: { state: RoomState; walkOn: WalkO
       <p className="walk-on-count">
         {walkOn.number} of {walkOn.total}
       </p>
+      <HostInCorner state={state} />
     </div>
   );
 }

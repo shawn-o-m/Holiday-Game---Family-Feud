@@ -45,12 +45,15 @@ describe("walk-on timing", () => {
 describe("walkOnLine", () => {
   const ann: PublicPlayer = { id: "1", name: "Ann", team: "A", connected: true, photo: null, nickname: null, entrance: null };
   const teams = { A: { name: "Team Tinsel" }, B: { name: "Team Snowflake" } };
-  const walkOn: WalkOn = { id: 1, playerId: "1", nextPlayerId: null, entrance: "star", number: 1, total: 1, firstOfTeam: false, ms: 6000, playedMs: 0 };
+  const walkOn: WalkOn = { id: 1, playerId: "1", nextPlayerId: null, entrance: "star", number: 1, total: 1, introducing: false, firstOfTeam: false, ms: 6000, playedMs: 0 };
 
   it("calls the nickname, if there is one, and the family's name once", () => {
     expect(walkOnLine({ walkOn, players: [ann], teams })).toBe("Ann!");
     const named = { walkOn: { ...walkOn, firstOfTeam: true }, players: [{ ...ann, nickname: "The Gravy Boss" }], teams };
     expect(walkOnLine(named)).toBe("From Team Tinsel: The Gravy Boss, Ann!");
+    const introducing = { ...walkOn, introducing: true, firstOfTeam: true };
+    expect(walkOnLine({ walkOn: introducing, players: [ann], teams })).toBe("Ladies and gentlemen, please welcome Team Tinsel!");
+    expect(walkOnLine({ walkOn: { ...introducing, number: 2 }, players: [ann], teams })).toMatch(/^And now.*Team Tinsel!$/);
     expect(walkOnLine({ walkOn: null, players: [ann], teams })).toBeNull();
   });
 });

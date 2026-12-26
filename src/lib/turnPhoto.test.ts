@@ -11,6 +11,7 @@ const room = (game: Partial<PublicGameState>): RoomState => ({
     { id: "1", name: "Ann", team: "A", connected: true, photo: 1, nickname: null, entrance: null },
     { id: "2", name: "Bob", team: "B", connected: true, photo: null, nickname: null, entrance: null },
   ],
+  host: { id: "host", photo: null },
   hostConnected: true,
   voice: true,
   welcomePlayedMs: null,

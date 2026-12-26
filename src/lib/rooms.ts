@@ -17,6 +17,7 @@ import {
 } from "./game";
 import { parseLook } from "./looks";
 import { isSelfieData } from "./selfie";
+import { HOST_ID } from "./protocol";
 import type {
   AnswerOutcome,
   AutoMode,
@@ -34,7 +35,7 @@ import type {
   WalkOn,
 } from "./protocol";
 import { QUESTION_BANK, type Question } from "./questions";
-import { cleanNickname, ENTRANCE_IDS, MAX_NICKNAME_LENGTH, walkOnMs, walkOnOrder, type EntranceId } from "./walkOn";
+import { cleanNickname, ENTRANCE_IDS, MAX_NICKNAME_LENGTH, TEAM_INTRO_MS, walkOnMs, walkOnOrder, type EntranceId } from "./walkOn";
 
 export const MAX_PLAYERS = 16;
 export const MAX_NAME_LENGTH = 16;
@@ -79,7 +80,7 @@ interface Room {
   teams: Record<TeamId, { name: string }>;
   players: Player[];
   /**
-   * Players' selfies, by player id. They live only here, in memory: never on
+   * Players' selfies by player id, and the host's under HOST_ID. They live only here, in memory: never on
    * disk, never in the undo history, and they're deleted when the game is over.
    */
   photos: Map<string, PlayerPhoto>;
@@ -100,6 +101,10 @@ interface WalkOnShow {
   /** Player ids, in order. Latecomers are added at the end. */
   order: string[];
   index: number;
+  /** "family": the host's character introduces the family of whoever is next. "player": they're on. */
+  step: "family" | "player";
+  /** Was this player's family introduced just before them? */
+  introduced: boolean;
   /** For whoever is on now. Kept here so it can't change halfway through. */
   entrance: EntranceId;
   startedAt: number;
@@ -296,8 +301,21 @@ export class RoomStore {
     const room = this.rooms.get(code);
     const player = room?.players.find((p) => p.id === playerId);
     if (!room || !player) return fail("You're not in this room.");
+    return this.savePhoto(room, playerId, data, look);
+  }
+
+  /** The same for the host. The token proves who they are. */
+  setHostPhoto(input: string, hostToken: string, data: unknown, look?: unknown): Result<{ code: string }> {
+    const room = this.findRoom(input);
+    if (!room) return fail("That room doesn't exist anymore.");
+    if (room.hostToken !== hostToken) return fail("You're not the host of this room.");
+    const saved = this.savePhoto(room, HOST_ID, data, look);
+    return saved.ok ? ok({ code: room.code }) : saved;
+  }
+
+  private savePhoto(room: Room, id: string, data: unknown, look: unknown): Result<null> {
     if (data === null) {
-      room.photos.delete(playerId);
+      room.photos.delete(id);
       this.touch(room);
       return ok(null);
     }
@@ -306,7 +324,7 @@ export class RoomStore {
       return fail("This game is over. You can add a selfie for the next one.");
     }
     if (!isSelfieData(data)) return fail("That photo didn't work. Try taking it again.");
-    room.photos.set(playerId, { playerId, version: ++room.photoCount, data, look: parseLook(look) });
+    room.photos.set(id, { playerId: id, version: ++room.photoCount, data, look: parseLook(look) });
     this.touch(room);
     return ok(null);
   }
@@ -421,22 +439,36 @@ export class RoomStore {
     return ok(null);
   }
 
-  private bringOn(room: Room, order: string[], index: number): void {
+  /** Brings on the next player, or first the host's character (if there is one) to introduce a new family. */
+  private bringOn(room: Room, order: string[], index: number, introduced = false): void {
     const player = room.players.find((p) => p.id === order[index]);
+    const introduce = !introduced && room.photos.has(HOST_ID) && this.isFirstOfTeam(room, order, index);
     room.walkOn = {
       id: ++room.walkOnCount,
       order,
       index,
+      step: introduce ? "family" : "player",
+      introduced,
       // Whoever didn't pick a style still gets one, different from their neighbors'.
       entrance: player?.entrance ?? ENTRANCE_IDS[index % ENTRANCE_IDS.length],
       startedAt: this.now(),
-      ms: walkOnMs(order.length),
+      ms: introduce ? TEAM_INTRO_MS : walkOnMs(order.length),
     };
   }
 
-  /** The next player walks on, or round 1 starts after the last one. */
+  private isFirstOfTeam(room: Room, order: string[], index: number): boolean {
+    const teamOf = (playerId: string) => room.players.find((p) => p.id === playerId)?.team;
+    return !order.slice(0, index).some((earlier) => teamOf(earlier) === teamOf(order[index]));
+  }
+
+  /** The next player (or family) comes on, or round 1 starts after the last one. */
   private advanceWalkOn(room: Room): Result<null> {
-    const { order, index } = room.walkOn!;
+    const { order, index, step } = room.walkOn!;
+    if (step === "family") {
+      this.bringOn(room, order, index, true);
+      this.touch(room);
+      return ok(null);
+    }
     if (index + 1 < order.length) {
       this.bringOn(room, order, index + 1);
       this.touch(room);
@@ -817,6 +849,7 @@ export class RoomStore {
     return {
       code: room.code,
       teams: structuredClone(room.teams),
+      host: { id: HOST_ID, photo: room.photos.get(HOST_ID)?.version ?? null },
       hostConnected: room.hostConnected,
       voice: room.voice,
       welcomePlayedMs: room.welcomeStartedAt === null ? null : this.now() - room.welcomeStartedAt,
@@ -840,8 +873,7 @@ export class RoomStore {
 
   private publicWalkOn(room: Room): WalkOn | null {
     if (!room.walkOn) return null;
-    const { id, order, index, entrance, ms, startedAt } = room.walkOn;
-    const teamOf = (playerId: string) => room.players.find((p) => p.id === playerId)?.team;
+    const { id, order, index, step, introduced, entrance, ms, startedAt } = room.walkOn;
     return {
       id,
       playerId: order[index],
@@ -849,7 +881,8 @@ export class RoomStore {
       entrance,
       number: index + 1,
       total: order.length,
-      firstOfTeam: !order.slice(0, index).some((earlier) => teamOf(earlier) === teamOf(order[index])),
+      introducing: step === "family",
+      firstOfTeam: !introduced && this.isFirstOfTeam(room, order, index),
       ms,
       playedMs: this.now() - startedAt,
     };

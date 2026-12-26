@@ -81,7 +81,7 @@ export function useBoardSounds(state: RoomState | null, soundOn: boolean, beat: 
     playMusic(musicKind, clockEnd ? { endsAt: clockEnd } : {});
   }, [musicKind, clockEnd, soundOn]);
 
-  // Each player's walk-on tune, once.
+  // Each player's walk-on tune, once, and a fanfare when the host introduces a family.
   const walkOn = state?.walkOn ?? null;
   const walkOnId = walkOn?.id ?? null;
   const latestWalkOn = useRef(walkOn);
@@ -93,6 +93,10 @@ export function useBoardSounds(state: RoomState | null, soundOn: boolean, beat: 
     if (!soundOn || walkOnId === null || !now) return;
     // A TV that was reloaded halfway through waits for the next player.
     if (now.playedMs > WALK_ON_LATE_MS) return stopMusic();
+    if (now.introducing) {
+      stopMusic();
+      return playFanfare();
+    }
     playWalkOn(now.entrance, now.ms / 1000);
   }, [walkOnId, soundOn]);
 

@@ -159,6 +159,36 @@ describe("room events", () => {
     expect((await board.emitWithAck("player:setPhoto", { photo: SELFIE })).ok).toBe(false);
   });
 
+  it("sends the host's selfie to the TV and the host, also right after a dropped connection", async () => {
+    const SELFIE = "data:image/jpeg;base64,/9j/4AAQSkZJRg==";
+    const [host, board, ann] = [newClient(), newClient(), newClient()];
+    const created = await host.emitWithAck("host:create");
+    if (!created.ok) throw new Error(created.error);
+    const { code } = created.data;
+    await board.emitWithAck("board:watch", { code });
+    await ann.emitWithAck("player:join", { code, name: "Ann" });
+    let annSawIt = false;
+    ann.on("room:photo", () => (annSawIt = true));
+    const photoFor = (client: Client) => new Promise<PlayerPhoto>((resolve) => client.once("room:photo", resolve));
+
+    // The phone reconnected, and the selfie arrives before "host:resume".
+    host.disconnect();
+    const again = newClient();
+    const [onTv, annState] = [photoFor(board), nextState(ann, (s) => s.host.photo === 1)];
+    const args = { ...created.data, photo: SELFIE, look: "showhost" as const };
+    expect((await again.emitWithAck("host:setPhoto", args)).ok).toBe(true);
+    const expected = { playerId: "host", version: 1, data: SELFIE, look: "showhost" };
+    expect(await onTv).toEqual(expected);
+    await annState;
+    expect(annSawIt).toBe(false);
+    const onHost = photoFor(again);
+    await again.emitWithAck("host:resume", created.data);
+    expect(await onHost).toEqual(expected);
+
+    // Nobody else can set it.
+    expect((await ann.emitWithAck("host:setPhoto", { ...args, hostToken: "guess" })).ok).toBe(false);
+  });
+
   it("host creates a room, a phone joins and picks a team, and the board sees it all", async () => {
     const host = newClient();
     const created = await host.emitWithAck("host:create");

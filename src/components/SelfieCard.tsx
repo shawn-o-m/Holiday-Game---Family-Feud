@@ -4,11 +4,10 @@
 // "dressing room" to put a hat, mask or costume on it.
 import { useEffect, useRef, useState, type ChangeEvent, type PointerEvent } from "react";
 import { LOOK_IDS, LOOKS, type LookId } from "@/lib/looks";
-import type { PublicPlayer } from "@/lib/protocol";
 import { CENTERED, dragCrop, MAX_ZOOM, type Crop } from "@/lib/selfie";
 import { drawSelfie, openPhoto, saveSelfie } from "@/lib/takeSelfie";
 import { Dressed } from "./LookArt";
-import { PlayerPhoto, usePlayerPhoto } from "./PlayerPhotos";
+import { PlayerPhoto, usePlayerPhoto, type Pictured } from "./PlayerPhotos";
 
 /** A selfie that's still being dressed up. Only on this phone until it's sent. */
 export interface SelfieDraft {
@@ -18,7 +17,7 @@ export interface SelfieDraft {
 }
 
 interface Props {
-  player: PublicPlayer;
+  player: Pictured;
   /** Sends the selfie (null removes it). Resolves to an error message, or null if it worked. */
   onSend: (photo: string | null, look?: LookId) => Promise<string | null>;
   draft: SelfieDraft | null;
@@ -27,9 +26,18 @@ interface Props {
   compact?: boolean;
   /** Points an arrow at the selfie button, until there's a selfie or a "No thanks". */
   nudge?: boolean;
+  /** What the photo is for. */
+  title?: string;
+  hint?: string;
+  /** The look a new selfie starts with. It's also first in the list. */
+  firstLook?: LookId;
 }
 
-export function SelfieCard({ player, onSend, draft, setDraft, compact = false, nudge = false }: Props) {
+const PLAYER_HINT =
+  "Take a selfie, then pick a hat or costume. It pops up when it's your turn, and we delete it when the game ends.";
+
+export function SelfieCard({ player, onSend, draft, setDraft, compact = false, nudge = false, ...props }: Props) {
+  const { title = "Want your face on the TV?", hint = PLAYER_HINT, firstLook = "none" } = props;
   const [skipped, setSkipped] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +58,7 @@ export function SelfieCard({ player, onSend, draft, setDraft, compact = false, n
   const onFile = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = ""; // so picking the same photo again still counts as a change
-    const look = draft?.look ?? saved?.look ?? "none";
+    const look = draft?.look ?? saved?.look ?? firstLook;
     if (file) run(async () => setDraft({ photo: await openPhoto(file), crop: CENTERED, look }));
   };
 
@@ -79,7 +87,7 @@ export function SelfieCard({ player, onSend, draft, setDraft, compact = false, n
   if (draft) {
     return (
       <section className="selfie-card" aria-label="Dress up your selfie">
-        <DressingRoom draft={draft} onChange={setDraft} />
+        <DressingRoom draft={draft} onChange={setDraft} firstLook={firstLook} />
         <button className="button selfie-send" onClick={() => send(draft)} disabled={busy}>
           {busy ? "Sending…" : "Put me on the TV"}
         </button>
@@ -111,11 +119,8 @@ export function SelfieCard({ player, onSend, draft, setDraft, compact = false, n
         camera("📸 Add a selfie", "link-button")
       ) : (
         <>
-          <p className="selfie-title">Want your face on the TV?</p>
-          <p className="hint">
-            Take a selfie, then pick a hat or costume. It pops up when it&apos;s your turn, and we delete it when the
-            game ends.
-          </p>
+          <p className="selfie-title">{title}</p>
+          <p className="hint">{hint}</p>
           <div className="selfie-ask">
             {nudge && (
               <p className="selfie-nudge">
@@ -138,7 +143,15 @@ export function SelfieCard({ player, onSend, draft, setDraft, compact = false, n
 }
 
 /** Pick a look, then drag and zoom the photo until the face fits it. */
-function DressingRoom({ draft, onChange }: { draft: SelfieDraft; onChange: (draft: SelfieDraft) => void }) {
+function DressingRoom({
+  draft,
+  onChange,
+  firstLook,
+}: {
+  draft: SelfieDraft;
+  onChange: (draft: SelfieDraft) => void;
+  firstLook: LookId;
+}) {
   const { photo, crop, look } = draft;
   const canvas = useRef<HTMLCanvasElement>(null);
   const lastTouch = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -191,7 +204,7 @@ function DressingRoom({ draft, onChange }: { draft: SelfieDraft; onChange: (draf
         />
       </label>
       <div className="look-picker" role="group" aria-label="Looks">
-        {LOOK_IDS.map((id) => (
+        {[firstLook, ...LOOK_IDS.filter((id) => id !== firstLook)].map((id) => (
           <button
             key={id}
             className={`look-choice ${id === look ? "selected" : ""}`}

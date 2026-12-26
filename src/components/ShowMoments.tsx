@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { FAMILY_INTRO_MS } from "@/lib/opening";
 import type { RoomState, TeamId } from "@/lib/protocol";
-import { FaceoffPhotos, PlayerPhoto, PlayerPortrait } from "./PlayerPhotos";
+import { FaceoffPhotos, HostInCorner, PlayerPhoto, PlayerPortrait } from "./PlayerPhotos";
 import { useCountdown } from "./useCountdown";
 
 const CONFETTI_COLORS = ["#f5c542", "#e5484d", "#3e9bff", "#3ecf8e", "#ffffff"];
@@ -86,6 +86,7 @@ export function FamilyIntro({ state }: { state: RoomState }) {
           </li>
         ))}
       </ul>
+      <HostInCorner state={state} />
     </div>
   );
 }

@@ -74,15 +74,22 @@ export function walkOnMs(players: number): number {
   return Math.round(Math.min(LONGEST_MS, Math.max(SHORTEST_WALK_ON_MS, TOTAL_MS / Math.max(1, players))));
 }
 
+/** How long the host's character introduces each family, before its players walk on. */
+export const TEAM_INTRO_MS = 5000;
+
 /** Everyone who gets an entrance: one family first, then the other. */
 export function walkOnOrder(players: { id: string; team: TeamId | null }[]): string[] {
   return (["A", "B"] as const).flatMap((team) => players.filter((p) => p.team === team).map((p) => p.id));
 }
 
-/** What the announcer (or the person hosting) says for whoever is walking on. */
+/** What the announcer (or the person hosting) says for whoever is walking on, or the family being introduced. */
 export function walkOnLine({ walkOn, players, teams }: Pick<RoomState, "walkOn" | "players" | "teams">): string | null {
   const player = players.find((p) => p.id === walkOn?.playerId);
   if (!walkOn || !player?.team) return null;
+  if (walkOn.introducing) {
+    const name = teams[player.team].name;
+    return walkOn.number === 1 ? `Ladies and gentlemen, please welcome ${name}!` : `And now, here to take them on: ${name}!`;
+  }
   const family = walkOn.firstOfTeam ? `From ${teams[player.team].name}: ` : "";
   return `${family}${player.nickname ? `${player.nickname}, ` : ""}${player.name}!`;
 }

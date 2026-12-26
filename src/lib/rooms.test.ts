@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MAX_PLAYERS, PHOTO_GRACE_MS, RoomStore, WELCOME_MS, cleanPlayerName } from "./rooms";
+import { HOST_ID } from "./protocol";
+import { TEAM_INTRO_MS } from "./walkOn";
 
 // A store with predictable codes, tokens and clock, so tests are repeatable.
 function makeStore(codes = ["GQZK", "BCDF", "HJKM"]) {
@@ -314,10 +316,14 @@ describe("RoomStore gameplay helpers", () => {
 });
 
 describe("walk-ons", () => {
+  const hosts = new Map<string, { hostToken: string }>();
+
   /** Two families: Ann and Cy against Bob. */
   function lobby() {
     const { store, advance } = makeStore();
-    const { code } = store.createRoom();
+    const room = store.createRoom();
+    const { code } = room;
+    hosts.set(code, room);
     const join = (name: string, team: "A" | "B") => {
       const { playerId } = mustJoin(store, code, name);
       store.pickTeam(code, playerId, team);
@@ -412,6 +418,44 @@ describe("walk-ons", () => {
     expect(walkOn()!.total).toBe(4);
   });
 
+  it("start each family with the host's character, if the host took a selfie", () => {
+    const { store, advance, code, ann, bob, cy, walkOn } = lobby();
+    const { hostToken } = hosts.get(code)!;
+    expect(store.setHostPhoto(code, hostToken, "data:image/jpeg;base64,/9j/4AAQ", "showhost").ok).toBe(true);
+    store.hostAction(code, { type: "startWalkOns" });
+    const steps: unknown[] = [];
+    const ids = new Set<number>();
+    while (walkOn()) {
+      const { id, playerId, introducing, firstOfTeam, ms } = walkOn()!;
+      steps.push([introducing ? "family" : "player", playerId]);
+      ids.add(id);
+      expect(firstOfTeam).toBe(introducing); // the family's name is only called once
+      expect(ms).toBe(introducing ? TEAM_INTRO_MS : 6500);
+      advance(ms);
+      store.runWalkOns();
+    }
+    expect(steps).toEqual([["family", ann], ["player", ann], ["player", cy], ["family", bob], ["player", bob]]);
+    expect(ids.size).toBe(5);
+    expect(store.getState(code)!.game).toMatchObject({ phase: "faceoff", round: 1 });
+  });
+
+  it("carry on if the host removes their selfie halfway through", () => {
+    const { store, advance, code, ann, cy, bob, walkOn } = lobby();
+    const { hostToken } = hosts.get(code)!;
+    store.setHostPhoto(code, hostToken, "data:image/jpeg;base64,/9j/4AAQ");
+    store.hostAction(code, { type: "startWalkOns" });
+    expect(walkOn()!.introducing).toBe(true);
+    store.setHostPhoto(code, hostToken, null);
+    const seen: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      advance(walkOn()!.ms);
+      store.runWalkOns();
+      expect(walkOn()!.introducing).toBe(false);
+      seen.push(walkOn()!.playerId);
+    }
+    expect(seen).toEqual([ann, cy, bob]);
+  });
+
   it("let the host take back a nickname, and lock once the game starts", () => {
     const { store, code, ann } = lobby();
     store.setWalkOn(code, ann, "Rude Name", "rock");
@@ -469,6 +513,21 @@ describe("player selfies", () => {
     store.setPhoto(code, ann, null);
     expect(photoOf(ann)).toBeNull();
     expect(store.getPhotos(code)).toEqual([]);
+  });
+
+  it("work for the host too, only with the host's token, and are deleted with the rest", () => {
+    const { store } = makeStore();
+    const { code, hostToken } = store.createRoom();
+    const photo = () => store.getState(code)!.host.photo;
+    expect(photo()).toBeNull();
+    expect(store.setHostPhoto(code, "wrong", SELFIE).ok).toBe(false);
+    expect(store.setHostPhoto(code, hostToken, "https://example.com/me.jpg").ok).toBe(false);
+    expect(photo()).toBeNull();
+    expect(store.setHostPhoto(code, hostToken, SELFIE, "showhost").ok).toBe(true);
+    expect(photo()).toBe(1);
+    expect(store.getPhoto(code, HOST_ID)).toMatchObject({ data: SELFIE, look: "showhost" });
+    store.clearPhotos(code);
+    expect(photo()).toBeNull();
   });
 
   it("are refused if they aren't small JPEGs", () => {

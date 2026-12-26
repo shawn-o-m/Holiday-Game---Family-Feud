@@ -35,6 +35,13 @@ function Stage({ hall, lights }: { hall: string; lights: [string, string, string
   );
 }
 
+/** A ring of light bulbs, like a theater sign. */
+const BULBS = Array.from({ length: 20 }, (_, i) => {
+  const angle = (i * Math.PI) / 10;
+  // Rounded so the server and the browser write exactly the same numbers.
+  return [(50 + 66 * Math.cos(angle)).toFixed(1), (50 + 66 * Math.sin(angle)).toFixed(1)];
+});
+
 /** Draws the left half again, mirrored, for things that match on both sides. */
 function BothSides({ children }: { children: ReactNode }) {
   return (
@@ -46,6 +53,39 @@ function BothSides({ children }: { children: ReactNode }) {
 }
 
 const ART: Record<Exclude<LookId, "none">, { back?: ReactNode; front: ReactNode }> = {
+  showhost: {
+    back: (
+      <>
+        <circle cx="50" cy="50" r="75" fill="#8f1024" stroke="#ffd23f" strokeWidth="3" />
+        <circle cx="50" cy="50" r="57" fill="#ffb020" />
+        {BULBS.map(([x, y], i) => (
+          <circle key={i} cx={x} cy={y} r="5" fill={i % 2 ? "#fff6cf" : "#ffd23f"} />
+        ))}
+      </>
+    ),
+    front: (
+      <>
+        <path d="M30 90 L70 90 L60 128 L40 128Z" fill="#fff" />
+        <BothSides>
+          <path d="M34 88 L48 128 L-20 128 C-20 108 -8 98 12 95Z" fill="#6a1fb0" stroke="#35095f" strokeWidth="1.5" strokeLinejoin="round" />
+          <path d="M34 88 L48 128 L36 128 L18 110 L25 105 L20 94Z" fill="#ffd23f" stroke="#a87a00" strokeWidth="1.5" strokeLinejoin="round" />
+          <path d="M50 92 L35 84 L33 99Z" fill="#fff" stroke="#c3cbdb" strokeWidth="1.5" strokeLinejoin="round" />
+        </BothSides>
+        <path d="M44 92 L56 92 L54 101 L59 128 L41 128 L46 101Z" fill="#e5484d" stroke="#8f1024" strokeWidth="1.5" strokeLinejoin="round" />
+        <path d="M45 111 L55 104 M43 121 L57 111 M47 128 L58 120" stroke="#fff" strokeWidth="3" />
+        <path d="M78 108 L82 100 L87 105 L92 99 L95 108Z" fill="#ffd23f" stroke="#a87a00" strokeLinejoin="round" />
+        <BothSides>
+          <path d="M50 61 C44 56 34 58 29 64 C26 68 20 68 19 62 C14 70 22 77 31 74 C39 73 46 71 50 67Z" fill="#2b1a10" stroke="#120a05" strokeLinejoin="round" />
+          <path d="M26 33 C31 27 41 28 46 33 L44 37 C38 33 33 33 27 37Z" fill="#2b1a10" />
+        </BothSides>
+        <g transform="translate(6 104) rotate(24)">
+          <rect x="-4" y="0" width="8" height="26" rx="3" fill="#23253a" stroke="#8792ab" />
+          <circle cy="-5" r="9" fill="#c9ced8" stroke="#6b7488" strokeWidth="1.5" />
+          <path d="M-8 -8 L8 -8 M-9 -4 L9 -4 M-3 -13 L-3 3 M3 -13 L3 3" stroke="#6b7488" />
+        </g>
+      </>
+    ),
+  },
   hero: {
     back: (
       <>
