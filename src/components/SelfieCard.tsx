@@ -25,9 +25,11 @@ interface Props {
   setDraft: (draft: SelfieDraft | null) => void;
   /** During the game: just a small link, out of the way of the board. */
   compact?: boolean;
+  /** Points an arrow at the selfie button, until there's a selfie or a "No thanks". */
+  nudge?: boolean;
 }
 
-export function SelfieCard({ player, onSend, draft, setDraft, compact = false }: Props) {
+export function SelfieCard({ player, onSend, draft, setDraft, compact = false, nudge = false }: Props) {
   const [skipped, setSkipped] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -114,8 +116,16 @@ export function SelfieCard({ player, onSend, draft, setDraft, compact = false }:
             Take a selfie, then pick a hat or costume. It pops up when it&apos;s your turn, and we delete it when the
             game ends.
           </p>
-          <div className="selfie-actions">
-            {camera("📸 Take a selfie", "button small")}
+          <div className="selfie-ask">
+            {nudge && (
+              <p className="selfie-nudge">
+                Have some fun while you wait!
+                <svg viewBox="0 0 24 28" aria-hidden="true">
+                  <path d="M12 2 V24 M3 15 L12 25 L21 15" />
+                </svg>
+              </p>
+            )}
+            {camera("📸 Take a selfie", "button")}
             <button className="link-button" onClick={() => setSkipped(true)} disabled={busy}>
               No thanks
             </button>

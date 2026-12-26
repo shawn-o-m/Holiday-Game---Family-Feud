@@ -2532,6 +2532,84 @@ html:has(.board) {
   gap: 1.25rem;
 }
 
+.selfie-ask {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+/* An arrow that bounces above the selfie button. */
+.selfie-nudge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  color: var(--gold);
+  font-weight: 700;
+}
+
+.selfie-nudge svg {
+  width: 1.9rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: nudge 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes nudge {
+  from {
+    transform: translateY(-0.3rem);
+  }
+  to {
+    transform: translateY(0.2rem);
+  }
+}
+
+/* "You're in!" drops in at the top after picking a team, then leaves by itself. */
+.youre-in {
+  position: fixed;
+  top: max(0.75rem, env(safe-area-inset-top));
+  left: 50%;
+  z-index: 9; /* under the update and connection banners */
+  width: min(92vw, 24rem);
+  transform: translateX(-50%);
+  animation: youre-in 0.35s ease-out;
+}
+
+.youre-in button {
+  width: 100%;
+  padding: 0.9rem 1rem;
+  border: none;
+  border-radius: 1rem;
+  background: var(--green);
+  color: var(--bg);
+  font: inherit;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+}
+
+.youre-in strong {
+  display: block;
+  font-size: 1.4rem;
+}
+
+@keyframes youre-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -120%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .selfie-nudge svg,
+  .youre-in {
+    animation: none;
+  }
+}
+
 .selfie-button {
   position: relative;
   cursor: pointer;

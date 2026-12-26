@@ -13,6 +13,7 @@ import { SelfieCard, type SelfieDraft } from "@/components/SelfieCard";
 import { WalkOnCard, WalkOnNotice } from "@/components/WalkOnCard";
 import type { LookId } from "@/lib/looks";
 import type { EntranceId } from "@/lib/walkOn";
+import { YoureIn } from "@/components/YoureIn";
 import { TeamColumns } from "@/components/TeamColumns";
 import { enableSound, playBuzzIn } from "@/lib/sound";
 import { CheerBar } from "@/components/Cheers";
@@ -107,9 +108,15 @@ export function PlayScreen() {
     join(code, name, sameRoom ? saved.playerToken : undefined);
   };
 
+  // The "You're in!" message is on screen. It takes itself away again.
+  const [justIn, setJustIn] = useState(false);
+
   const pickTeam = async (team: TeamId) => {
     const result = await getSocket().emitWithAck("player:pickTeam", { team });
-    if (!result.ok) setError(result.error);
+    if (!result.ok) return setError(result.error);
+    setError(null);
+    // Only the first pick in the lobby: switching teams, or coming back later, isn't news.
+    if (!me?.team && g?.phase === "lobby") setJustIn(true);
   };
 
   // With a person hosting, answering on the phone is an extra: closed until a player opens it.
@@ -293,6 +300,8 @@ export function PlayScreen() {
 
   if (playerId && state) {
     const me = state.players.find((p) => p.id === playerId);
+    const hosted = state.auto.mode === "off";
+    const micTest = me?.team && (!hosted || state.auto.phoneAnswers) && <MicTest optional={hosted} />;
     return (
       <main className="screen phone">
         <p className="eyebrow">Room {state.code}</p>
@@ -316,9 +325,13 @@ export function PlayScreen() {
           ))}
         </div>
         {error && <p className="error">{error}</p>}
-        {me?.team && (state.auto.mode !== "off" || state.auto.phoneAnswers) && <MicTest optional={state.auto.mode === "off"} />}
-        {me?.team && <SelfieCard player={me} onSend={sendPhoto} draft={draft} setDraft={setDraft} />}
+        {justIn && <YoureIn onDone={() => setJustIn(false)} />}
+        {/* Without a host, everyone answers on their phone, so the microphone comes first.
+            With one it's an extra, so it waits below the fun parts. */}
+        {!hosted && micTest}
+        {me?.team && <SelfieCard player={me} onSend={sendPhoto} draft={draft} setDraft={setDraft} nudge={!state.walkOn} />}
         {me?.team && state.walkOns && <WalkOnCard player={me} players={state.players} onSave={sendWalkOn} />}
+        {hosted && micTest}
         <TeamColumns state={state} myPlayerId={playerId} />
       </main>
     );
