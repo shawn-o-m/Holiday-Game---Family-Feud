@@ -10,6 +10,7 @@ import { GameBoard } from "@/components/GameBoard";
 import { AWARD_REVEAL_MS } from "@/lib/awards";
 import { BEAT_MS } from "@/lib/revealBeat";
 import { Confetti, FamilyIntro, RoundCard, WinnerScreen } from "@/components/ShowMoments";
+import { HostPortrait } from "@/components/PlayerPhotos";
 import { SoundButton, useSoundBlocked, useSoundEnabled } from "@/components/SoundButton";
 import { FullscreenButton, useWakeLock } from "@/components/TvTools";
 import Link from "next/link";
@@ -171,7 +172,7 @@ export function BoardScreen({ code }: { code: string }) {
         </div>
       </div>
       <TeamColumns state={state} size="large" />
-      {state.welcomePlayedMs !== null && <Welcome />}
+      {state.welcomePlayedMs !== null && <Welcome state={state} />}
       {state.walkOn && <WalkOnStage key={state.walkOn.id} state={state} walkOn={state.walkOn} />}
       {state.walkOn && <CheerOverlay soundOn={soundOn} />}
       {micBadge}
@@ -185,11 +186,12 @@ export function BoardScreen({ code }: { code: string }) {
 }
 
 /** Fills the TV while the host's recorded welcome plays, just before round 1. */
-function Welcome() {
+function Welcome({ state }: { state: RoomState }) {
   return (
     <div className="family-intro show-welcome" aria-live="polite">
       <p className="eyebrow">Welcome to</p>
       <p className="family-intro-name">Holiday Face-Off</p>
+      <HostPortrait state={state} />
     </div>
   );
 }

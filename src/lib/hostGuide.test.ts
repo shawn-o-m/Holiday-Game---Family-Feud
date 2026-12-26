@@ -7,6 +7,7 @@ import { publicGame } from "./rooms";
 function room(overrides: Partial<RoomState["game"]>, players: RoomState["players"] = []): RoomState {
   return {
     code: "GQZK",
+    host: { id: "host", photo: null },
     hostConnected: true,
     voice: true,
     welcomePlayedMs: null,
@@ -30,10 +31,11 @@ describe("hostGuide", () => {
     const welcoming = { ...lobby, welcomePlayedMs: 100 };
     expect(types(welcoming)).toEqual(["startWalkOns", "startGame", "cancelWelcome"]);
     expect(types({ ...welcoming, walkOns: false })).toEqual(["startGame", "cancelWelcome"]);
-    const walkOn = { id: 7, playerId: "Ann", nextPlayerId: "Bob", entrance: "star" as const, number: 1, total: 2, firstOfTeam: true, ms: 6000, playedMs: 0 };
+    const walkOn = { id: 7, playerId: "Ann", nextPlayerId: "Bob", entrance: "star" as const, number: 1, total: 2, introducing: false, firstOfTeam: true, ms: 6000, playedMs: 0 };
     const guide = hostGuide({ ...lobby, walkOn });
     expect(guide.instruction).toMatch(/^Ann is walking on/);
     expect(guide.actions[0].action).toEqual({ type: "nextWalkOn", id: 7 });
+    expect(types({ ...lobby, walkOn: { ...walkOn, introducing: true } })).toEqual(["nextWalkOn", "startGame", "cancelWelcome"]);
     expect(types({ ...lobby, walkOn: { ...walkOn, number: 2 } })).toEqual(["nextWalkOn", "cancelWelcome"]);
   });
 

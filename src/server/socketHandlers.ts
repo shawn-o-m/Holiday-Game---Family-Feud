@@ -10,7 +10,7 @@ import type {
 } from "../lib/protocol";
 import { AWARD_KINDS, type AwardKind } from "../lib/awards";
 import { FAMILY_MODES, parseFamilyQuestions, type FamilyMode } from "../lib/familyQuestions";
-import { AUTO_MODES, CHEERS, PLAYER_CHOICES, TEAM_IDS, type AutoMode, type PlayerChoice } from "../lib/protocol";
+import { AUTO_MODES, CHEERS, HOST_ID, PLAYER_CHOICES, TEAM_IDS, type AutoMode, type PlayerChoice } from "../lib/protocol";
 import { parseMicSignal } from "../lib/micSignal";
 import { RoomStore } from "../lib/rooms";
 import { serverVersion } from "../lib/version";
@@ -174,6 +174,19 @@ export function registerSocketHandlers(io: GameServer, store: RoomStore = new Ro
       const { code } = result.data;
       enterRoom(socket, code, { code, role: "host" });
       reply({ ok: true, data: null });
+      const photo = store.getPhoto(code, HOST_ID);
+      if (photo) socket.emit("room:photo", photo);
+      broadcast(code);
+    });
+
+    socket.on("host:setPhoto", (args, reply) => {
+      const result = store.setHostPhoto(String(args?.code ?? ""), String(args?.hostToken ?? ""), args?.photo, args?.look);
+      if (!result.ok) return reply(result);
+      reply({ ok: true, data: null });
+      const { code } = result.data;
+      // Send the picture before the room state that says to show it.
+      const photo = store.getPhoto(code, HOST_ID);
+      if (photo) io.to(boardRoom(code)).to(hostRoom(code)).emit("room:photo", photo);
       broadcast(code);
     });
 

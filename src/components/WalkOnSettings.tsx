@@ -3,14 +3,16 @@
 // The host's say over the walk-ons, in the lobby: on or off, and a look at
 // the nicknames before the whole room sees them.
 import type { HostAction, RoomState } from "@/lib/protocol";
-import { walkOnMs, walkOnOrder } from "@/lib/walkOn";
+import { TEAM_INTRO_MS, walkOnMs, walkOnOrder } from "@/lib/walkOn";
 
 type Send = (action: HostAction, done?: string) => Promise<boolean>;
 
 export function WalkOnSettings({ state, send }: { state: RoomState; send: Send }) {
   const on = state.walkOns;
   const count = walkOnOrder(state.players).length;
-  const seconds = Math.round((count * walkOnMs(count)) / 1000);
+  const families = new Set(state.players.map((p) => p.team).filter(Boolean)).size;
+  const introMs = state.host.photo === null ? 0 : families * TEAM_INTRO_MS;
+  const seconds = Math.round((count * walkOnMs(count) + introMs) / 1000);
   const named = state.players.filter((p) => p.nickname);
   return (
     <section className="walk-on-settings">

@@ -7,6 +7,7 @@ import { statusLine } from "./status";
 function room(overrides: Partial<RoomState["game"]>): RoomState {
   return {
     code: "GQZK",
+    host: { id: "host", photo: null },
     hostConnected: true,
     voice: true,
     welcomePlayedMs: null,

@@ -4,6 +4,7 @@
 
 export const LOOK_IDS = [
   "none",
+  "showhost",
   "hero",
   "giant",
   "bug",
@@ -39,6 +40,7 @@ export interface Look {
 
 export const LOOKS: Record<LookId, Look> = {
   none: { label: "Just me", title: null },
+  showhost: { label: "Show host", title: "Slick Nick" },
   hero: { label: "Superhero", title: "Captain Cocoa" },
   giant: { label: "Green giant", title: "The Mighty Evergreen" },
   bug: { label: "Bug hero", title: "The Jitterbug" },

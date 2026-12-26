@@ -9,6 +9,9 @@ import { LOOKS } from "@/lib/looks";
 import { turnPhoto } from "@/lib/turnPhoto";
 import { Dressed } from "./LookArt";
 
+/** Anyone who can have a selfie: a player, or the host. */
+export type Pictured = Pick<PublicPlayer, "id" | "photo">;
+
 type Photos = Record<string, Photo>;
 const PhotoContext = createContext<Photos>({});
 
@@ -19,10 +22,10 @@ export function PhotoProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const socket = getSocket();
     const onPhoto = (photo: Photo) => setPhotos((old) => ({ ...old, [photo.playerId]: photo }));
-    const onState = ({ players }: RoomState) =>
+    const onState = ({ players, host }: RoomState) =>
       setPhotos((old) => {
         const kept = Object.values(old).filter((photo) =>
-          players.some((p) => p.id === photo.playerId && p.photo === photo.version),
+          [...players, host].some((p) => p.id === photo.playerId && p.photo === photo.version),
         );
         // Returning the same object tells React nothing changed.
         return kept.length === Object.keys(old).length
@@ -44,13 +47,13 @@ export function PhotoProvider({ children }: { children: ReactNode }) {
 }
 
 /** The selfie this screen has for a player, if any. */
-export function usePlayerPhoto(player: PublicPlayer | undefined): Photo | null {
+export function usePlayerPhoto(player: Pictured | undefined): Photo | null {
   const photo = useContext(PhotoContext)[player?.id ?? ""];
   return photo && photo.version === player?.photo ? photo : null;
 }
 
 /** A player's round photo, dressed in their look, or nothing if they skipped it. Their name is always next to it. */
-export function PlayerPhoto({ player, size = "small" }: { player: PublicPlayer | undefined; size?: "small" | "big" }) {
+export function PlayerPhoto({ player, size = "small" }: { player: Pictured | undefined; size?: "small" | "big" }) {
   const photo = usePlayerPhoto(player);
   if (!photo) return null;
   return (
@@ -72,6 +75,33 @@ export function PlayerPortrait({ player }: { player: PublicPlayer }) {
       <span className="player-face player-initial" aria-hidden="true">
         {[...player.name][0]?.toUpperCase()}
       </span>
+    </span>
+  );
+}
+
+/** The host's character, big: with the name of their look, if they wear one. Nothing if they skipped the selfie. */
+export function HostPortrait({ state }: { state: RoomState }) {
+  const photo = usePlayerPhoto(state.host);
+  if (!photo) return null;
+  return (
+    <div className="host-portrait">
+      <span className="host-portrait-face">
+        <PlayerPhoto player={state.host} size="big" />
+      </span>
+      <p className="host-portrait-name">
+        <span>Your host</span>
+        {LOOKS[photo.look].title}
+      </p>
+    </div>
+  );
+}
+
+/** The host's character, small in the corner, watching the players come on. */
+export function HostInCorner({ state }: { state: RoomState }) {
+  if (!usePlayerPhoto(state.host)) return null;
+  return (
+    <span className="host-corner" aria-hidden="true">
+      <PlayerPhoto player={state.host} size="big" />
     </span>
   );
 }

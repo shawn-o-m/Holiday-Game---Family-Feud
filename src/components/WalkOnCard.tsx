@@ -3,7 +3,7 @@
 // On the phone, in the lobby: pick how you walk on. All of it is optional,
 // and everyone gets an entrance anyway. Changes save by themselves.
 import { useState } from "react";
-import type { PublicPlayer, WalkOn } from "@/lib/protocol";
+import type { PublicPlayer, RoomState, WalkOn } from "@/lib/protocol";
 import { enableSound, playWalkOn } from "@/lib/sound";
 import { ENTRANCE_IDS, ENTRANCES, MAX_NICKNAME_LENGTH, suggestNickname, type EntranceId } from "@/lib/walkOn";
 
@@ -98,9 +98,18 @@ export function WalkOnCard({ player, players, onSave }: Props) {
 }
 
 /** While players walk on: is it your turn? */
-export function WalkOnNotice({ walkOn, players, playerId }: { walkOn: WalkOn; players: PublicPlayer[]; playerId: string }) {
-  const name = players.find((p) => p.id === walkOn.playerId)?.name;
+export function WalkOnNotice({
+  walkOn,
+  players,
+  teams,
+  playerId,
+}: Pick<RoomState, "players" | "teams"> & { walkOn: WalkOn; playerId: string }) {
+  const player = players.find((p) => p.id === walkOn.playerId);
+  if (walkOn.introducing) {
+    if (walkOn.playerId === playerId) return <p className="your-turn">Get ready, you&apos;re first!</p>;
+    return <p className="status-banner">The host is introducing {player?.team ? teams[player.team].name : "a team"}. Give them a cheer!</p>;
+  }
   if (walkOn.playerId === playerId) return <p className="your-turn">You&apos;re on! Take a bow! 🎉</p>;
   if (walkOn.nextPlayerId === playerId) return <p className="your-turn">Get ready, you&apos;re next!</p>;
-  return <p className="status-banner">{name} is walking on. Give them a cheer!</p>;
+  return <p className="status-banner">{player?.name} is walking on. Give them a cheer!</p>;
 }

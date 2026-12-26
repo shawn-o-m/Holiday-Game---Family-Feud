@@ -36,11 +36,24 @@ export function hostGuide(state: RoomState, soundHere = false): HostGuide {
       const countB = players.filter((p) => p.team === "B").length;
       const canHear = state.tv.soundOn > 0 || soundHere;
       if (state.walkOn) {
-        const { id, playerId, number, total } = state.walkOn;
+        const { id, playerId, introducing, number, total } = state.walkOn;
+        const player = players.find((p) => p.id === playerId);
+        if (introducing) {
+          return {
+            ...base,
+            step: "Meet the teams",
+            instruction: `Your character is introducing ${player?.team ? name(player.team) : "a team"} on the TV. ${canHear ? "" : "The TV's sound is off, so say it yourself. "}Then its players walk on.`,
+            actions: [
+              { label: "Bring on the players", action: { type: "nextWalkOn", id } },
+              { label: "Skip to round 1", action: { type: "startGame" } },
+              { label: "Stop, not ready yet", action: { type: "cancelWelcome" } },
+            ],
+          };
+        }
         return {
           ...base,
           step: `Walk-ons: ${number} of ${total}`,
-          instruction: `${players.find((p) => p.id === playerId)?.name ?? "A player"} is walking on. ${canHear ? "" : "The TV's sound is off, so call the names yourself. "}Round 1 starts by itself after the last player.`,
+          instruction: `${player?.name ?? "A player"} is walking on. ${canHear ? "" : "The TV's sound is off, so call the names yourself. "}Round 1 starts by itself after the last player.`,
           actions: [
             { label: number < total ? "Next player" : "Start round 1", action: { type: "nextWalkOn", id } },
             ...(number < total ? [{ label: "Skip to round 1", action: { type: "startGame" } } as GuideAction] : []),

@@ -308,7 +308,7 @@ export function PlayScreen() {
         <h1>Hi, {me?.name}! 👋</h1>
         {state.walkOn && (
           <>
-            <WalkOnNotice walkOn={state.walkOn} players={state.players} playerId={playerId} />
+            <WalkOnNotice walkOn={state.walkOn} players={state.players} teams={state.teams} playerId={playerId} />
             <CheerBar kinds={["clap", "haha"]} />
           </>
         )}

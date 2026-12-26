@@ -20,6 +20,11 @@ Run through it once with the real TV, the host's device and two phones.
 - [ ] **Walk-ons (optional).** On one phone, type a nickname or tap "Give me a
       nickname", pick an entrance and tap "Hear my tune". On the other, change
       nothing. The host screen lists the nicknames, with "Remove" next to each.
+- [ ] **Host selfie (optional).** On the host screen, tap "Take a selfie", line up
+      your face in the "Show host" look, then "Put me on the TV". Your character
+      is on the TV while your welcome plays, introduces each team before its
+      players walk on, and watches from the corner. Without a selfie, the
+      opening is the same as before.
 - [ ] **Start the game.** The host's recorded welcome plays on the TV (about 40
       seconds, or tap "Skip to the walk-ons"). The host
       screen says "Your voice is on the TV now". Then every player walks on with
@@ -92,6 +97,7 @@ Run through it once with the real TV, the host's device and two phones.
 | Nobody can get the automatic host to work | Host: "Take over as host". The game carries on from the same spot with the normal host buttons. |
 | A wrong answer was revealed, or the wrong team got points | Host: Undo, or More → adjust the score. |
 | The walk-ons take too long | Host: "Skip to round 1". To leave them out, turn off "Every player walks on" in the lobby. |
+| You don't want your character on the TV after all | Host: "Remove" under your photo in the lobby. The opening carries on without it. |
 | A nickname shouldn't be on the TV | Host: "Remove" next to it in the lobby. It also works while that player is walking on. |
 | Someone wants their selfie gone | On their phone: "Remove" under their photo. All selfies are deleted when the game ends. |
 | A phone can't buzz | Only that round's face-off players can buzz. The TV shows who is up. |
